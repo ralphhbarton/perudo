@@ -472,3 +472,19 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 }
 .stage .bigcup .cup { width: 110px; height: 124px; }
 .stage .covered.justslammed .bigcup .cup { animation: none; }
+
+/* ---- scoop by hand: dice drop in only when the cup passes over them ---- */
+.stage .pickup .loose span { transition: none !important; animation: none !important; }
+.stage .pickup .loose span.in { animation: hopIn .22s ease-in forwards !important; }
+.stage .pickup .loose span.in.done { animation: none !important; opacity: 0; }
+.stage .pickup.scooping .upcup .cupup { animation: none; }
+.stage .pickup.held .upcup .cupup { transition: none; }
+.stage .pickup .ringmeter { opacity: 0 !important; }
+.stage .pickup.held.scooped .ringmeter { opacity: 1 !important; }
+.stage .pickup:not(.scooped) .rim { opacity: 0 !important; }
+.stage .letgo { position: absolute; left: 50%; bottom: -54px; transform: translateX(-50%); color: #ffd23f; opacity: 0; pointer-events: none; transition: opacity .15s; filter: drop-shadow(0 0 8px rgba(255,210,63,.8)); }
+.stage .pickup.ready .letgo { opacity: 1; animation: drop .6s ease-in-out infinite; }
+@keyframes drop { 0%, 100% { transform: translate(-50%, -6px); } 50% { transform: translate(-50%, 8px); } }
+.stage .pickup.ready .ringmeter .fill { animation: readyPulse .5s ease-in-out infinite alternate; }
+@keyframes readyPulse { from { stroke-width: 6; } to { stroke-width: 11; } }
+.stage .upcup.slamming .letgo, .stage .upcup.slamming .ringmeter { display: none; }

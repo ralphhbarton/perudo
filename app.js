@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=19";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=19";
+import * as E from "./engine.js?v=22";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=22";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -99,6 +99,7 @@ const SFX = {
   rattleHit: () => noise(0.13),
   slam: () => beep([[90, 0.12, "square"], [60, 0.2, "sine"]]),
   clink: () => beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
+  ready: () => beep([[988, 0.08], [1319, 0.14]]),
 };
 
 // ---------------------------------------------------------------- view helpers
@@ -119,7 +120,7 @@ function setView(v) {
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   if (v.status === "bidding" && v.history.length === 0 && S.ui.rattledRound !== v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || "")) { S.ui.rattledRound = v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || ""); S.ui.roundAt = Date.now(); if (prev) SFX.rattle(); }
-  if (myTurn && S.ui.shakenRound !== v.round && !S.ui.autoShaking) { S.ui.autoShaking = true; setTimeout(() => { S.ui.autoShaking = false; if (S.ui.shakenRound !== S.v?.round && !S.ui.drag) autoShake(); }, 250); }
+  if (myTurn && S.ui.shakenRound !== v.round && !S.ui.autoShaking) { S.ui.autoShaking = true; setTimeout(() => { S.ui.autoShaking = false; if (S.ui.shakenRound !== S.v?.round && !S.ui.drag && S.v?.turnId === S.v?.meId) autoShake(); }, 8000); }
   if (myTurn && S.ui.turnSeen !== `${v.round}-${v.history.length}`) { S.ui.turnSeen = `${v.round}-${v.history.length}`; if (prev) SFX.turn(); }
   document.title = myTurn ? "● Your turn – Perudo" : "Perudo";
   render();
@@ -397,10 +398,11 @@ function meHTML(s, st) {
       under = `<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button>`;
     } else {
       // dice loose on the table, cup standing upright beside them: press, wiggle, let go
-      const scooped = S.ui.scoopRound === v.round, loose = S.ui.looseFor === v.round ? S.ui.loose : (S.ui.looseFor = v.round, S.ui.loose = m.dice.map(() => 1 + Math.floor(Math.random() * 6)));
+      const scooped = S.ui.inCup?.round === v.round && S.ui.inCup.set.length >= m.dice.length, loose = S.ui.looseFor === v.round ? S.ui.loose : (S.ui.looseFor = v.round, S.ui.loose = m.dice.map(() => 1 + Math.floor(Math.random() * 6)));
       row = `<div class="pickup ${scooped ? "scooped" : ""}" id="mycup" style="--c:${m.colour}">
-        <div class="loose">${loose.map((d, i) => `<span style="--i:${i};--tx:${[184, 122, -60, -122, -184][i] ?? 0}px;--at:${[240, 330, 640, 740, 840][i] ?? 500}ms">${die(d, 54, m.colour)}</span>`).join("")}</div>
+        <div class="loose">${loose.map((d, i) => `<span class="${S.ui.inCup?.round === v.round && S.ui.inCup.set.includes(i) ? "in done" : ""}" style="--i:${i}">${die(d, 54, m.colour)}</span>`).join("")}</div>
         <div class="upcup" data-cupgrab role="button" tabindex="0" aria-label="Pick up your cup and shake it">
+          <div class="letgo" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg></div>
           <svg class="ringmeter" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="fill" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:100"/></svg>
           <div class="rim">${[0, 1, 2].map((i) => `<span style="--i:${i}">${die(1 + i * 2, 18, m.colour)}</span>`).join("")}</div>${cupUp(m.colour)}</div></div>`;
     }
@@ -414,7 +416,7 @@ function dockHTML() {
   const v = V(), m = me(); if (!m || v.status !== "bidding" || m.diceCount === 0) return "";
   const myTurn = v.turnId === v.meId;
   const dudo = `<button class="dudo" style="left:${L.dudo[0]}px;top:${L.dudo[1]}px" data-act="dudo" ${myTurn && v.bid ? "" : "disabled"}>${S.ui.dudoArm > Date.now() ? "SURE?" : "DUDO!"}</button>`;
-  if (!myTurn) return dudo;
+  if (!myTurn || S.ui.shakenRound !== v.round) return dudo; // shake your cup before you bid
   const key = `${v.round}-${v.history.length}`, unknown = v.totalDice - m.dice.length;
   const legal = (q, f) => !E.bidError(v.bid, q, f, v.totalDice);
   const bestFace = (q) => { let best = null; for (let f = 2; f <= 6; f++) if (legal(q, f)) { const h = E.countFace(m.dice, f); if (!best || h > best.h) best = { f, h }; } if (!best && legal(q, 1)) best = { f: 1 }; return best?.f ?? null; };
@@ -488,38 +490,55 @@ function setPeek(on) {
   if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "peek", payload: { id: S.v.meId, on } });
 }
 const NEED = 6; // wiggles needed for a proper shake
+const DIE_X = [-184, -122, 60, 122, 184]; // where each loose die sits, relative to the cup
 document.addEventListener("pointerdown", (e) => {
   if (e.target.closest("[data-peek]")) { e.preventDefault(); setPeek(true); }
   const g = e.target.closest("[data-cupgrab]");
   if (g) {
     e.preventDefault(); g.setPointerCapture?.(e.pointerId);
-    const box = document.getElementById("mycup");
-    if (S.ui.scoopRound !== S.v.round) { S.ui.scoopRound = S.v.round; box.classList.add("scooping"); [240, 330, 640, 740, 840].forEach((t) => setTimeout(() => SFX.clink(), t + 60)); }
-    box.classList.add("held");
-    S.ui.drag = { el: g, box, x0: e.clientX, y0: e.clientY, lastX: e.clientX, dir: 0, travel: 0, energy: 0, lastBeat: 0 };
+    const box = document.getElementById("mycup"), n = me()?.dice.length || 5;
+    if (S.ui.inCup?.round !== S.v.round) S.ui.inCup = { round: S.v.round, set: [] };
+    const full = S.ui.inCup.set.length >= n;
+    box.classList.add("held"); box.classList.toggle("scooped", full);
+    S.ui.drag = { el: g, box, n, x0: e.clientX, y0: e.clientY, lastX: e.clientX, dir: 0, travel: 0, energy: 0, lastBeat: 0, tilt: full ? 0 : 70, phase: full ? "shake" : "scoop" };
+    moveCup(S.ui.drag, 0, 0, 0);
   }
 });
+function moveCup(D, dx, dy, rot) { D.el.style.transform = `translate(${dx}px, ${dy - 26}px) rotate(${rot}deg)`; }
 document.addEventListener("pointermove", (e) => {
   const D = S.ui.drag; if (!D) return;
   const k = (document.getElementById("stage")?.getBoundingClientRect().width || L.W) / L.W;
-  const dx = Math.max(-70, Math.min(70, (e.clientX - D.x0) / k * 0.8)), dy = Math.max(-40, Math.min(10, (e.clientY - D.y0) / k * 0.5));
-  const vx = (e.clientX - D.lastX) / k, dir = Math.sign(vx);
+  const dx = Math.max(-250, Math.min(250, (e.clientX - D.x0) / k)), dy = Math.max(-50, Math.min(20, (e.clientY - D.y0) / k));
+  const vx = (e.clientX - D.lastX) / k, dir = Math.sign(vx); D.lastX = e.clientX;
+  if (D.phase === "scoop") {
+    if (Math.abs(vx) > 0.5) D.tilt += ((vx > 0 ? 75 : -75) - D.tilt) * 0.35; // lean the mouth the way you're moving
+    moveCup(D, dx, dy + 24, D.tilt);
+    const spans = D.box.querySelectorAll(".loose span");
+    DIE_X.forEach((x, i) => {
+      if (i >= D.n || S.ui.inCup.set.includes(i) || Math.abs(dx - x) > 46) return;
+      S.ui.inCup.set.push(i); spans[i]?.classList.add("in"); SFX.clink();
+    });
+    if (S.ui.inCup.set.length >= D.n) { D.phase = "shake"; D.box.classList.add("scooped"); D.travel = 0; D.dir = 0; SFX.clink(); }
+    return;
+  }
   if (dir && dir !== D.dir) {
     if (D.travel > 10) {
       D.energy++; SFX.rattleHit(); D.box.classList.remove("bounce"); void D.box.offsetWidth; D.box.classList.add("bounce");
       if (Date.now() - D.lastBeat > 250) { D.lastBeat = Date.now(); broadcastShake(); }
+      if (D.energy === NEED) SFX.ready();
     }
     D.dir = dir; D.travel = 0;
   }
-  D.travel += Math.abs(vx); D.lastX = e.clientX;
-  D.el.style.transform = `translate(${dx}px, ${dy - 26}px) rotate(${Math.max(-22, Math.min(22, vx * 1.5))}deg)`;
+  D.travel += Math.abs(vx);
+  moveCup(D, dx * 0.6, dy * 0.6, Math.max(-22, Math.min(22, vx * 1.5)));
   D.el.querySelector(".fill").style.strokeDashoffset = 100 - Math.min(100, (100 * D.energy) / NEED);
   D.box.classList.toggle("ready", D.energy >= NEED);
 });
 function endDrag() {
   const D = S.ui.drag; if (!D) return; S.ui.drag = null;
   D.box.classList.remove("held");
-  if (D.energy >= NEED) slamDown(D.el); else { D.el.style.transform = ""; D.box.classList.add("scooped"); }
+  if (D.phase === "shake" && D.energy >= NEED) slamDown(D.el);
+  else { D.el.style.transform = ""; D.box.classList.remove("ready"); D.el.querySelector(".fill").style.strokeDashoffset = 100; }
 }
 function slamDown(el) { // flip the cup mouth-down onto the table
   el.style.transform = ""; el.classList.add("slamming"); broadcastShake(true);
@@ -533,9 +552,10 @@ function broadcastShake(done) { if (S.mode === "online" && S.online.channel) S.o
 function autoShake() { // when your turn comes first, or from the keyboard: a quick shake done for you
   const box = document.getElementById("mycup"), cupEl = box?.querySelector("[data-cupgrab]");
   if (!box || !cupEl) { S.ui.shakenRound = S.v?.round; return render(); }
-  S.ui.scoopRound = S.v.round; box.classList.add("scooping", "held", "auto");
-  [0, 160, 320, 480, 640].forEach((t) => setTimeout(() => SFX.rattleHit(), 1100 + t)); broadcastShake();
-  setTimeout(() => { box.classList.remove("held"); slamDown(cupEl); }, 1900);
+  S.ui.inCup = { round: S.v.round, set: [0, 1, 2, 3, 4] };
+  box.querySelectorAll(".loose span").forEach((sp) => sp.classList.add("in")); box.classList.add("scooped", "held", "auto");
+  [0, 160, 320, 480, 640].forEach((t) => setTimeout(() => SFX.rattleHit(), 300 + t)); broadcastShake();
+  setTimeout(() => { box.classList.remove("held"); slamDown(cupEl); }, 1150);
 }
 function remoteShake(id, done) {
   const el = document.querySelector(`[data-pid="${id}"]`); if (!el) return;
