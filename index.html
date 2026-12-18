@@ -154,6 +154,9 @@ async function refresh() {
   ]);
   if (r.error || p.error || b.error) return;
   if (!r.data) { toast("That room doesn't exist"); leave(); return; }
+  const sig = JSON.stringify([r.data, p.data, b.data]);
+  if (sig === S.sig) return; // nothing changed: don't redraw (keeps clicks and inputs intact)
+  S.sig = sig;
   S.room = r.data; S.players = p.data; S.bids = b.data.filter((x) => x.round === r.data.round);
   render();
 }
@@ -178,7 +181,7 @@ function enter(code) {
 }
 function leave() {
   if (S.channel) sb.removeChannel(S.channel);
-  S.code = null; S.room = null; S.players = []; S.channel = null;
+  S.code = null; S.room = null; S.players = []; S.channel = null; S.sig = null;
   history.replaceState(null, "", location.pathname);
   render();
 }
