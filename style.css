@@ -212,3 +212,115 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .badge.dudo { background: var(--red); border-color: var(--red); color: #fff; top: -8px; right: -14px; font-size: 12px; animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
 .badge.bid { background: #fbf5e8; color: #231a15; border-color: #fbf5e8; top: -8px; right: -10px; }
 .hero-zone { grid-template-columns: minmax(300px, .8fr) minmax(0, 1.6fr); }
+
+/* ================= approved table design: fixed 1440x900 stage, scaled to fit ================= */
+.stagewrap { position: relative; margin: 0 auto; overflow: hidden; }
+.stage { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; overflow: hidden;
+  background: radial-gradient(ellipse 80% 60% at 50% 30%, #3a2819 0, #17120f 72%); }
+.stage.myturn::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 30;
+  box-shadow: inset 0 0 0 6px var(--mc), inset 0 0 140px color-mix(in srgb, var(--mc) 35%, transparent); }
+.stage .table { position: absolute; left: 70px; top: 70px; width: 1300px; height: 610px; border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 42%, #2a8a70 0, #1d6b57 40%, #12463a 100%);
+  box-shadow: 0 0 0 16px #5a3320, 0 0 0 19px #3b2014, 0 0 0 21px rgba(243,178,58,.3), 0 40px 80px rgba(0,0,0,.6), inset 0 0 90px rgba(0,0,0,.45); }
+.stage .spot { position: absolute; width: 520px; height: 520px; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 28%, transparent), transparent 65%); }
+.stage .brand { position: absolute; left: 24px; top: 24px; display: flex; align-items: center; gap: 10px; font: 800 22px "Bricolage Grotesque", Inter, sans-serif; z-index: 20; }
+.stage .brand .band { width: 24px; height: 24px; border-radius: 7px; background: repeating-linear-gradient(45deg, #e4572e 0 5px, #f3b23a 5px 10px, #2ec4b6 10px 15px); }
+.stage .tools { position: absolute; right: 24px; top: 24px; display: flex; gap: 8px; z-index: 20; }
+.stage .tools .chip { height: 40px; padding: 0 14px; font: 600 13px Inter, sans-serif; color: #ae9d87; background: #221b16; border: 1px solid #43352a; border-radius: 10px; cursor: pointer; }
+.stage .ib { width: 40px; height: 40px; padding: 0; border-radius: 10px; font-size: 17px; background: #221b16; }
+.stage .panelpop { position: absolute; right: 24px; top: 74px; z-index: 25; min-width: 240px; background: #221b16; border: 1px solid #43352a; border-radius: 14px; padding: 10px 14px; box-shadow: 0 20px 40px rgba(0,0,0,.5); }
+.stage .panelpop .li { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+.stage .panelpop .li i { width: 10px; height: 10px; border-radius: 50%; }
+.stage .panelpop .li b, .stage .panelpop .li .x { margin-left: auto; }
+.stage .panelpop .x { padding: 2px 8px; font-size: 12px; background: transparent; }
+.stage .panelpop .sep { height: 1px; background: #43352a; margin: 6px 0; }
+.stage .panelpop.emo { display: flex; gap: 6px; min-width: 0; }
+.stage .panelpop.emo button { font-size: 24px; padding: 4px 8px; background: transparent; border: 0; }
+
+.stage .banner { position: absolute; left: 50%; top: 22px; transform: translateX(-50%); z-index: 20; padding: 8px 24px 8px 10px; border-radius: 999px;
+  background: #221b16; border: 2px solid var(--c); color: #f6ecdc; font: 800 20px "Bricolage Grotesque", Inter, sans-serif; display: flex; align-items: center; gap: 10px; white-space: nowrap; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.stage .banner .face { width: 30px; height: 30px; }
+.stage .banner.mine { background: var(--c); color: #fff; }
+.stage .banner.red { background: #e5383b; border-color: #e5383b; color: #fff; font-size: 26px; animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+
+.stage .pod { position: absolute; width: 160px; transform: translate(-50%, -52px); text-align: center; z-index: 8; transition: filter .25s; }
+.stage .pod.dim { filter: brightness(.62) saturate(.8); }
+.stage .pod.out { filter: grayscale(1) brightness(.5); }
+.stage .pod .ring { position: relative; width: 96px; height: 96px; margin: 0 auto; border-radius: 50%; padding: 4px; box-sizing: border-box; background: var(--c);
+  box-shadow: 0 0 0 3px #120d0a, 0 10px 20px rgba(0,0,0,.5); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.stage .pod .ring .face { width: 100%; height: 100%; box-shadow: inset 0 0 0 2px #120d0a; }
+.stage .pod.turn .ring { transform: scale(1.1); box-shadow: 0 0 0 3px #120d0a, 0 0 0 10px color-mix(in srgb, var(--c) 33%, transparent), 0 0 50px var(--c); }
+.stage .pod.me { transform: translate(-50%, -64px); }
+.stage .pod.me .ring { width: 116px; height: 116px; padding: 5px; }
+.stage .plate { position: relative; margin: -12px auto 0; display: inline-block; min-width: 112px; padding: 5px 12px 6px; border-radius: 12px; background: #120d0a; border: 1px solid color-mix(in srgb, var(--c) 55%, #120d0a); }
+.stage .plate .nm { font: 700 14px Inter, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+.stage .plate .sub { font-size: 11px; color: #ae9d87; }
+.stage .pips { display: flex; gap: 4px; justify-content: center; margin-top: 4px; }
+.stage .pips i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.stage .pips i.gone { background: transparent; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); box-sizing: border-box; }
+.stage .pips i.losing { background: #e5383b; box-shadow: 0 0 10px #e5383b; }
+.stage .tag { position: absolute; top: -10px; right: -18px; padding: 3px 9px; border-radius: 999px; font: 800 12px Inter, sans-serif; background: #3a3a3a; color: #fff; }
+.stage .tag.dudo { background: #e5383b; animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .minus { position: absolute; top: -6px; right: -34px; width: 46px; height: 46px; border-radius: 12px; background: #e5383b; color: #fff;
+  font: 800 22px "Bricolage Grotesque", Inter, sans-serif; display: flex; align-items: center; justify-content: center; transform: rotate(14deg); box-shadow: 0 8px 18px rgba(0,0,0,.5); animation: pop .35s cubic-bezier(.34,1.56,.64,1); }
+.stage .dots { display: flex; gap: 4px; justify-content: center; margin-top: 6px; }
+.stage .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--c); animation: dots 1s infinite; }
+.stage .dots i:nth-child(2) { animation-delay: .15s; } .stage .dots i:nth-child(3) { animation-delay: .3s; }
+
+.stage .bubble { position: absolute; transform: translate(-50%, -50%); z-index: 12; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 14px;
+  background: #fbf5e8; color: #231a15; font: 800 16px Inter, sans-serif; white-space: nowrap; border-left: 5px solid var(--c); box-shadow: 0 8px 18px rgba(0,0,0,.45); animation: fadeout 3.5s forwards; }
+.stage .bubble.fresh { animation: bubblePop .32s cubic-bezier(.34,1.56,.64,1), fadeout 3.5s forwards; }
+.stage .cupspot { position: absolute; transform: translate(-50%, -50%); z-index: 6; }
+.stage .cupspot .cup { width: 54px; height: 61px; transform-origin: 80% 100%; transition: transform .3s; }
+.stage .cupspot.peek .cup { transform: rotate(-16deg); }
+.stage .cupspot.wobble .cup { animation: wobble 1.6s ease-in-out infinite; }
+.stage .peektag { position: absolute; left: 50%; top: -28px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+  background: #120d0a; border: 1px solid var(--c); color: #f6ecdc; font: 700 11px Inter, sans-serif; white-space: nowrap; }
+.stage .peektag svg { color: var(--c); }
+.stage .pile { position: absolute; transform: translate(-50%, -50%); z-index: 6; display: flex; gap: 4px; padding: 6px; border-radius: 12px; background: rgba(8,6,5,.55); }
+
+.stage .centre { position: absolute; left: 720px; top: 345px; transform: translate(-50%, -50%); text-align: center; z-index: 5; }
+.stage .centre .words { font: 800 58px "Bricolage Grotesque", Inter, sans-serif; line-height: 1.05; text-shadow: 0 3px 0 rgba(0,0,0,.25); white-space: nowrap; }
+.stage .centre .words.pop { animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .centre .words.short { color: #ff6b5e; }
+.stage .centre .code { font: 800 72px "Bricolage Grotesque", Inter, sans-serif; letter-spacing: .14em; color: #f3b23a; margin-bottom: 16px; }
+.stage .bidrow { display: flex; gap: 6px; justify-content: center; margin-top: 14px; flex-wrap: wrap; max-width: 640px; }
+.stage .slots { display: flex; gap: 6px; justify-content: center; margin-top: 14px; padding: 10px; border-radius: 16px; background: rgba(8,6,5,.45); flex-wrap: wrap; max-width: 760px; }
+.stage .slot { border-radius: 9px; border: 2px dashed rgba(255,255,255,.28); box-sizing: border-box; flex: none; }
+.stage .slot.miss { border-color: #ff6b5e; background: rgba(229,56,59,.2); }
+.stage .slotdie { animation: tumble .35s cubic-bezier(.34,1.56,.64,1) both; filter: drop-shadow(0 6px 6px rgba(0,0,0,.4)); }
+.stage .bar { margin: 10px auto 0; max-width: 760px; height: 10px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+.stage .bar div { height: 100%; background: #fbf5e8; transition: width .35s; }
+.stage .bar div.short { background: #ff6b5e; }
+.stage .winner .face { width: 140px; height: 140px; margin: 0 auto 8px; box-shadow: 0 0 0 6px var(--c), 0 0 50px var(--c); }
+
+.stage .mezone { position: absolute; top: 738px; transform: translateX(-50%); width: 520px; text-align: center; z-index: 9; }
+.stage .mydice { display: flex; gap: 12px; justify-content: center; height: 68px; }
+.stage .mydice .die { filter: drop-shadow(0 8px 8px rgba(0,0,0,.45)); }
+.stage .mydice .gap { width: 68px; height: 68px; border-radius: 15px; border: 2px dashed rgba(255,255,255,.2); box-sizing: border-box; }
+.stage .covered { display: flex; align-items: center; justify-content: center; gap: 14px; height: 76px; }
+.stage .covered .cup { width: 62px; height: 70px; }
+.stage .peekbtn { height: 46px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--c); background: #221b16; font: 700 15px Inter, sans-serif; display: flex; align-items: center; gap: 8px; user-select: none; touch-action: none; }
+.stage .peekbtn svg { color: var(--c); }
+.stage .action { display: block; margin: 14px auto 0; width: 300px; height: 62px; border-radius: 18px; border: 0; color: #fff; font: 800 26px "Bricolage Grotesque", Inter, sans-serif; }
+.stage .action.green { background: #2b8a4f; box-shadow: 0 7px 0 #1d6238, 0 18px 30px rgba(0,0,0,.45); }
+.stage .action.orange { background: #e4572e; box-shadow: 0 7px 0 #9c3216, 0 18px 30px rgba(0,0,0,.45); }
+.stage .spect { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.stage .spect span { display: flex; gap: 3px; }
+
+.stage .dudo { position: absolute; left: 236px; top: 680px; width: 170px; height: 170px; border-radius: 50%; border: 0; z-index: 9; padding: 0;
+  background: radial-gradient(circle at 50% 35%, #ff6b5e, #e5383b 55%, #a3161a); color: #fff; font: 800 38px "Bricolage Grotesque", Inter, sans-serif; text-shadow: 0 3px 0 rgba(0,0,0,.3);
+  box-shadow: 0 12px 0 #7a0f12, 0 22px 40px rgba(0,0,0,.55), inset 0 -8px 0 rgba(0,0,0,.2), inset 0 6px 0 rgba(255,255,255,.3); transition: transform .08s, box-shadow .08s; }
+.stage .dudo:active:not(:disabled) { transform: translateY(8px); box-shadow: 0 4px 0 #7a0f12, 0 10px 20px rgba(0,0,0,.55), inset 0 -8px 0 rgba(0,0,0,.2); }
+.stage .dudo:disabled { opacity: 1; filter: grayscale(.9) brightness(.45); }
+.stage .dock { position: absolute; left: 960px; top: 650px; width: 420px; padding: 18px; border-radius: 22px; background: #221b16; border: 2px solid var(--c); box-shadow: 0 20px 50px rgba(0,0,0,.55); box-sizing: border-box; z-index: 9; animation: pop .25s ease-out; }
+.stage .dock .qty { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.stage .dock .qty button { width: 56px; height: 56px; border-radius: 14px; font-size: 28px; padding: 0; }
+.stage .dock .qty span { font: 800 60px "Bricolage Grotesque", Inter, sans-serif; line-height: 1; min-width: 80px; }
+.stage .dock .faces { display: flex; gap: 8px; margin-top: 14px; justify-content: center; }
+.stage .dock .faces button { width: 56px; height: 56px; padding: 0; border-radius: 14px; border: 3px solid transparent; background: #2d241d; display: flex; align-items: center; justify-content: center; }
+.stage .dock .faces button.sel { border-color: #ffd23f; background: rgba(255,210,63,.15); }
+.stage .dock .bid { margin-top: 14px; width: 100%; height: 62px; border-radius: 16px; border: 0; background: #2b8a4f; color: #fff; font: 800 28px "Bricolage Grotesque", Inter, sans-serif; box-shadow: 0 6px 0 #1d6238; }
+.stage .emote { position: absolute; z-index: 40; font-size: 40px; pointer-events: none; transform: translate(-50%, -50%); animation: floatup 2.2s ease-out forwards; }
+@keyframes fadeout { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }

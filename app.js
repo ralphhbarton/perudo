@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=6";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=6";
+import * as E from "./engine.js?v=7";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=7";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -97,7 +97,7 @@ const matches = (d, res) => d === res.face || (res.face !== 1 && d === 1);
 function setView(v) {
   const prev = S.v; S.v = v;
   const hk = v.bid ? `${v.round}-${v.bid.qty}-${v.bid.face}-${v.bid.by}` : null;
-  if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); }
+  if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); setTimeout(render, 3600); }
   const r = v.lastResult, rk = r ? `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}` : null;
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
@@ -139,20 +139,28 @@ function revealState() {
   return { stage: Date.now() - R.verdictAt < T_VERDICT ? "verdict" : "done", lifted, t };
 }
 
-// ---------------------------------------------------------------- layout: fixed seat angles per player count (you at the bottom)
-const ANGLES = { 1: [90], 2: [90, 270], 3: [90, 210, 330], 4: [90, 180, 270, 0], 5: [90, 158, 230, 310, 22], 6: [90, 150, 210, 270, 330, 30],
-  7: [90, 142, 192, 245, 295, 348, 38], 8: [90, 135, 180, 225, 270, 315, 0, 45] };
+// ---------------------------------------------------------------- layout: a fixed 1440x900 stage, scaled to fit
+const CX = 720, CY = 380;
 function seatLayout() {
   const v = V(), sorted = [...v.players].sort((a, b) => a.seat - b.seat);
   let start = sorted.findIndex((p) => p.id === v.meId); if (start < 0) start = 0;
-  const n = sorted.length, angles = ANGLES[n] || Array.from({ length: n }, (_, k) => 90 + (k * 360) / n);
-  const at = (deg, rx, ry) => { const a = (deg * Math.PI) / 180; return [50 + rx * Math.cos(a), 50 + ry * Math.sin(a)]; };
+  const n = sorted.length, others = n - 1;
   return sorted.map((p, i) => {
-    const deg = angles[(i - start + n) % n];
-    const [x, y] = at(deg, 45, 39), [bx, by] = at(deg, 32, 26), [cx, cy] = at(deg, 21, 14), [dx, dy] = at(deg, 31, 21);
-    return { p, x, y, bx, by, cx, cy, dx, dy };
+    const k = (i - start + n) % n;
+    if (k === 0 && p.id === v.meId) return { p, me: true, x: CX, y: 640 };
+    const kk = p.id === v.meId ? k : (v.players.some((q) => q.id === v.meId) ? k - 1 : k);
+    const deg = others <= 1 ? 270 : 160 + (kk * 220) / (others - 1);
+    const a = (deg * Math.PI) / 180, c = Math.cos(a), si = Math.sin(a);
+    const x = CX + 575 * c, y = CY + 265 * si;
+    return { p, x, y, cx: CX + 420 * c, cy: CY + 135 * si, top: si < -0.6 };
   });
 }
+function fitStage() {
+  const st = document.getElementById("stage"); if (!st) return;
+  const k = Math.min(window.innerWidth / 1440, (window.innerHeight - 4) / 900);
+  st.style.transform = `scale(${k})`; st.parentElement.style.height = 900 * k + "px"; st.parentElement.style.width = 1440 * k + "px";
+}
+window.addEventListener("resize", fitStage);
 
 // ---------------------------------------------------------------- render
 function render() {
@@ -168,6 +176,7 @@ function render() {
 }
 
 function renderTop() {
+  top.style.display = S.mode && S.v && S.ui.view === "game" ? "none" : "";
   let right = "";
   if (S.mode === "online" && S.code) right = `<span class="chip">Room <b>${S.code}</b></span>
     <span class="chip" title="${S.online.live ? "Live updates connected" : "Live connection blocked, refreshing every few seconds"}">${S.online.live ? "● Live" : "○ Polling"}</span>
@@ -223,221 +232,186 @@ function renderJoin() {
   $("#nm").oninput = (e) => { S.name = e.target.value; store.set("perudo_name2", S.name.trim()); };
 }
 
-// ---- table pieces
+// ---- table pieces (mirrors the approved mockups)
+const PEEK = {}; // id -> until timestamp
+const peeking = (id) => (PEEK[id] || 0) > Date.now();
+function pips(p, count, losing) {
+  return `<div class="pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i >= count ? "gone" : losing && i === count - 1 ? "losing" : ""}"></i>`).join("")}</div>`;
+}
 function seatHTML(s, st) {
   const v = V(), p = s.p, res = S.ui.reveal?.res;
   const inReveal = !!st && res?.players.some((x) => x.id === p.id);
   const out = v.status !== "lobby" && p.diceCount === 0 && !inReveal;
   const turn = v.status === "bidding" && v.turnId === p.id;
   let mood = "";
-  if (st && (st.stage === "verdict" || st.stage === "done") && res) mood = res.loser === p.id ? "sad" : (res.caller === p.id || res.bidder === p.id) ? "happy" : "";
+  if (st && (st.stage === "verdict" || st.stage === "done") && res) mood = res.loser === p.id ? "sad" : res.caller === p.id || res.bidder === p.id ? "happy" : "";
   if (v.status === "finished" && (!st || st.stage === "done")) mood = v.winnerId === p.id ? "happy" : "sad";
   let count = p.diceCount, losing = false;
   if (st && res?.loser === p.id) { count = p.diceCount + 1; losing = st.stage === "verdict" || st.stage === "done"; }
-  const pips = v.status === "lobby" ? "" : `<div class="cnt">${Array.from({ length: 5 }, (_, i) => `<i class="${i >= count ? "gone" : losing && i === count - 1 ? "losing" : ""}"></i>`).join("")}</div>`;
-  const sub = turn && p.id !== v.meId ? `<div class="sub"><span class="thinking" style="--c:${p.colour}"><i></i><i></i><i></i></span></div>`
-    : v.status === "lobby" && p.id === v.hostId ? `<div class="sub">Host</div>` : "";
-  return `<div class="seat ${turn ? "turn" : ""} ${out ? "out" : ""} ${p.id === v.meId ? "me" : ""}" style="left:${s.x}%;top:${s.y}%;--c:${p.colour}">
-    <div class="ring">${faceHTML(p, mood)}${out ? `<span class="badge">OUT</span>` : ""}${st && res?.caller === p.id ? `<span class="badge dudo">DUDO!</span>` : st && res?.bidder === p.id ? `<span class="badge bid">BID</span>` : ""}</div>
-    <div class="plate"><div class="nm">${p.id === v.meId ? "You" : esc(p.name)}</div>${pips}${sub}</div></div>`;
+  const tag = st && res?.caller === p.id ? `<span class="tag dudo">DUDO!</span>` : out ? `<span class="tag">OUT</span>` : "";
+  const minus = losing ? `<span class="minus">−1</span>` : "";
+  const dots = turn && !s.me ? `<div class="dots" style="--c:${p.colour}"><i></i><i></i><i></i></div>` : "";
+  return `<div class="pod ${s.me ? "me" : ""} ${turn ? "turn" : ""} ${out ? "out" : ""} ${v.status === "bidding" && !turn ? "dim" : ""}" style="left:${s.x}px;top:${s.y}px;--c:${p.colour}">
+    <div class="ring">${faceHTML(p, mood)}${tag}${minus}</div>
+    <div class="plate"><div class="nm">${s.me ? "You" : esc(p.name)}</div>${v.status === "lobby" ? (p.id === v.hostId ? `<div class="sub">Host</div>` : "") : pips(p, count, losing)}</div>${dots}</div>`;
 }
-
-function bubbleHTML(s, st) {
-  const v = V(), p = s.p, res = S.ui.reveal?.res;
-  const pos = `left:${s.bx}%;top:${s.by}%;--c:${p.colour}`;
-  if (st && res) return "";
-  if (v.status !== "bidding") return "";
-  const mine = [...v.history].reverse().find((h) => h.by === p.id); if (!mine) return "";
-  const current = v.bid && v.bid.by === p.id && v.bid.qty === mine.qty && v.bid.face === mine.face;
-  const fresh = current && Date.now() - S.ui.bidAt < 450;
-  return `<div class="bubble ${current ? "" : "old"} ${fresh ? "fresh" : ""}" style="${pos}">${bidText(mine.qty, mine.face)} ${die(mine.face, 20)}</div>`;
+function bubbleHTML(s) {
+  const v = V(), p = s.p;
+  if (v.status !== "bidding" || !v.bid || v.bid.by !== p.id || s.me) return "";
+  const age = Date.now() - S.ui.bidAt; if (age > 3500) return "";
+  const y = s.top ? s.y + 92 : s.y - 104;
+  return `<div class="bubble ${age < 400 ? "fresh" : ""}" style="left:${s.x}px;top:${y}px;--c:${p.colour}">${bidText(v.bid.qty, v.bid.face)} ${die(v.bid.face, 22)}</div>`;
 }
-
 function cupHTML(s, st) {
   const v = V(), p = s.p, res = S.ui.reveal?.res;
-  if (v.status === "lobby") return "";
-  const pos = `left:${s.cx}%;top:${s.cy}%`;
+  if (s.me || v.status === "lobby") return "";
+  const pos = `left:${s.cx}px;top:${s.cy}px`;
   if (st && res) {
     const rp = res.players.find((x) => x.id === p.id); if (!rp) return "";
-    const lifted = st.lifted.includes(p.id), R = S.ui.reveal;
-    R.liftedAt = R.liftedAt || {}; if (lifted && !R.liftedAt[p.id]) R.liftedAt[p.id] = Date.now();
-    const anim = lifted && Date.now() - R.liftedAt[p.id] < 450;
-    const dice = lifted ? `<div class="revealdice ${anim ? "anim" : ""}" style="left:${s.dx}%;top:${s.dy}%">${rp.dice.map((d) => die(d, 24, p.colour, matches(d, res) ? "hit" : "miss")).join("")}</div>` : "";
-    return `<div class="cupspot ${lifted ? "lifted" : st.stage === "open" ? "waiting" : ""}" style="${pos}">${cup(p.colour)}</div>${dice}`;
+    if (st.lifted.includes(p.id)) {
+      const rest = rp.dice.filter((d) => !matches(d, res));
+      return rest.length ? `<div class="pile" style="${pos}">${rest.map((d) => die(d, 30, p.colour)).join("")}</div>` : "";
+    }
+    return `<div class="cupspot wobble" style="${pos}">${cup(p.colour)}</div>`;
   }
   if (p.diceCount === 0 || v.status === "finished") return "";
-  const shake = v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 700;
-  return `<div class="cupspot ${shake ? "shake" : ""}" style="${pos}">${cup(p.colour)}</div>`;
+  const pk = peeking(p.id);
+  return `<div class="cupspot ${pk ? "peek" : ""} ${v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 700 ? "shake" : ""}" style="${pos}">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
 }
+const EYE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
 function centreHTML(st) {
   const v = V();
   if (v.status === "lobby") {
     const isHost = v.hostId === v.meId;
-    return `<div class="center"><div class="label">Room code</div><div class="lobbycode">${S.code}</div>
-      <p class="by" style="margin:8px 0 12px">${v.players.length} at the table · share the invite link in the Teams chat</p>
-      ${isHost ? `<button class="go big" data-act="start" ${v.players.length < 2 ? "disabled" : ""}>Start game</button>` : `<p class="by">Waiting for ${nm(v.hostId)} to start…</p>`}</div>`;
+    return `<div class="centre"><div class="code">${S.code}</div>${isHost ? `<button class="go big" data-act="start" ${v.players.length < 2 ? "disabled" : ""}>Start game</button>` : ""}</div>`;
+  }
+  if (v.status === "finished" && (!st || st.stage === "done")) {
+    const w = pById(v.winnerId) || { animal: "fox", colour: "#888" };
+    return `<div class="centre"><div class="winner" style="--c:${w.colour}">${faceHTML(w, "happy")}</div><div class="words">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div></div>`;
   }
   if (st) {
-    const res = S.ui.reveal.res;
-    const counted = res.players.filter((p) => st.lifted.includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, res)).length, 0);
-    const verdict = st.stage === "verdict" || st.stage === "done", bidTrue = res.actual >= res.qty;
-    const label = `Counting ${FACE_MANY[res.face]}${res.face !== 1 ? " · ones are wild" : ""}`;
-    const whose = res.bidder === v.meId ? "your" : `${nm(res.bidder)}'s`;
-    let line = `${nm(res.caller)} called Dudo on ${whose} bid`;
-    if (st.stage === "open") line = `${res.players.length - st.lifted.length} cup${res.players.length - st.lifted.length === 1 ? "" : "s"} still down`;
-    const loses = res.loser === v.meId ? "You lose" : `<b>${nm(res.loser)}</b> loses`;
-    if (verdict) line = bidTrue ? `The bid was good. ${loses} a die.` : `Not enough! ${loses} a die.`;
-    const out = verdict && pById(res.loser)?.diceCount === 0 ? `<div class="line" style="color:var(--red)">${res.loser === v.meId ? "You're" : `${nm(res.loser)} is`} out of the game.</div>` : "";
-    return `<div class="center"><div class="counter"><div class="label">${label}</div>
-      <div><span class="q ${verdict ? (bidTrue ? "ok" : "bad") : ""}">${st.stage === "call" ? "?" : counted}</span> <span class="of">of ${res.qty} needed</span></div>
-      <div class="line">${line}</div>${out}</div></div>`;
+    const res = S.ui.reveal.res, order = res.players.map((p) => p.id);
+    const slots = [];
+    for (const id of order) if (st.lifted.includes(id)) { const p = res.players.find((x) => x.id === id); for (const d of p.dice) if (matches(d, res)) slots.push({ d, c: pById(id)?.colour || "#fbf5e8" }); }
+    const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty;
+    const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40;
+    const row = Array.from({ length: n }, (_, i) => slots[i] ? die(slots[i].d, sz, slots[i].c, "slotdie") : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
+    return `<div class="centre"><div class="words ${short ? "short" : ""}">${bidText(res.qty, res.face)}</div>
+      <div class="slots">${row}</div><div class="bar" style="width:${n * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div></div>`;
   }
-  if (v.status === "finished") {
-    const w = pById(v.winnerId) || { animal: "fox", colour: "#888" };
-    return `<div class="center"><div class="winner" style="--c:${w.colour}">${faceHTML(w, "happy")}
-      <div class="msg">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div>
-      ${(S.mode === "demo" || v.hostId === v.meId) ? `<button class="go big" data-act="again">Play again</button>` : `<span class="by">The host can start another game.</span>`}</div></div>`;
-  }
-  if (!v.bid) {
-    const opener = v.turnId === v.meId ? "Your opening bid" : `${nm(v.turnId)} is opening`;
-    return `<div class="center"><div class="label">New round</div><div class="msg">${opener}</div></div>`;
-  }
-  const fresh = Date.now() - S.ui.bidAt < 350, b = v.bid;
-  const dice = b.qty <= 10 ? Array.from({ length: b.qty }, () => die(b.face, b.qty > 6 ? 26 : 32)).join("") : `${die(b.face, 36)}<span class="words" style="font-size:24px">× ${b.qty}</span>`;
-  return `<div class="center"><div class="label">Current bid</div>
-    <div class="bigbid ${fresh ? "pop" : ""}"><div class="words">${bidText(b.qty, b.face)}</div><div class="dicerow">${dice}</div></div>
-    <div class="by" style="margin-top:6px"><i style="background:${colourOf(b.by)}"></i>${nm(b.by)} bid this${b.face !== 1 ? " · ones are wild" : ""}</div></div>`;
+  if (!v.bid) return "";
+  const b = v.bid, sz = b.qty > 12 ? 24 : 34;
+  return `<div class="centre"><div class="words ${Date.now() - S.ui.bidAt < 350 ? "pop" : ""}">${bidText(b.qty, b.face)}</div>
+    <div class="bidrow">${Array.from({ length: b.qty }, () => die(b.face, sz)).join("")}</div></div>`;
 }
 
-// ---- your cup + action bar
-function myCupHTML() {
-  const v = V(), m = me();
-  if (!m) return `<div class="mycup" style="--c:#777"><div class="title"><b>Watching</b></div><p class="muted">You're watching this game. You can join the next one from the invite link.</p></div>`;
-  const title = `<div class="title">${faceHTML(m)}<div><b>Your dice</b><div class="small muted">Only you can see these</div></div></div>`;
-  if (v.status === "lobby") return `<div class="mycup" style="--c:${m.colour}">${title}<p class="muted">Your dice appear here once the game starts.</p></div>`;
-  if (!amIn() && v.status === "bidding") {
-    return `<div class="mycup" style="--c:${m.colour}"><div class="title">${faceHTML(m, "sad")}<div><b>You're out</b><div class="small muted">You can now see everyone's dice</div></div></div>
-      <div class="stack" style="margin-top:10px">${v.players.filter((p) => p.diceCount > 0).map((p) => `<div class="row small"><span style="min-width:80px">${esc(p.name)}</span>${p.dice.map((d) => die(d, 22, p.colour)).join("")}</div>`).join("")}</div></div>`;
-  }
-  const res = S.ui.reveal?.res, dice = v.status === "bidding" ? m.dice : (res?.players.find((p) => p.id === m.id)?.dice || m.dice);
-  if (!dice.length) return `<div class="mycup" style="--c:${m.colour}">${title}<p class="muted">No dice this round.</p></div>`;
-  let holding = "";
-  if (v.status === "bidding" && S.ui.sel?.face && v.turnId === v.meId) {
-    const f = S.ui.sel.face, real = dice.filter((d) => d === f).length, wild = f === 1 ? 0 : dice.filter((d) => d === 1).length;
-    holding = `<div class="holding">Of <b>${FACE_MANY[f]}</b> you hold <b>${real}</b>${wild ? ` + <b>${wild}</b> wild one${wild > 1 ? "s" : ""}` : ""} = <b>${real + wild}</b></div>`;
-  }
-  return `<div class="mycup" style="--c:${m.colour}">${title}<div class="mydice">${dice.map((d) => die(d, 48, m.colour, "", d === 1)).join("")}</div>
-    ${dice.includes(1) ? `<div class="small muted" style="margin-top:6px">Gold edge = wild one</div>` : ""}${holding}</div>`;
+function bannerHTML(st) {
+  const v = V(), res = S.ui.reveal?.res;
+  if (v.status === "lobby") return "";
+  if (st && st.stage !== "done" && res) { const c = pById(res.caller); return `<div class="banner red">${c ? faceHTML(c) : ""} DUDO!</div>`; }
+  if (v.status !== "bidding") return "";
+  if (v.turnId === v.meId) { const m = me(); return `<div class="banner mine" style="--c:${m.colour}">${faceHTML(m)} Your turn</div>`; }
+  const t = pById(v.turnId); if (!t) return "";
+  return `<div class="banner" style="--c:${t.colour}">${faceHTML(t)} ${esc(t.name)} is thinking</div>`;
 }
 
-function actionBarHTML(st) {
-  const v = V(), m = me(), res = S.ui.reveal?.res;
-  if (v.status === "lobby") return `<div class="actionbar"><div class="waitmsg">${v.hostId === v.meId ? "Start when everyone's sat down" : "Waiting for the host to start"}</div></div>`;
-  if (st && st.stage !== "done") {
-    const mine = res.players.some((p) => p.id === v.meId), liftedMine = st.lifted.includes(v.meId);
-    const pending = res.players.filter((p) => !st.lifted.includes(p.id)).map((p) => nm(p.id));
-    const hostLift = S.mode === "online" && v.hostId === v.meId && st.stage === "open" && pending.length ? `<button data-act="liftall">Lift everyone's cups</button>` : "";
-    if (st.stage === "verdict") return `<div class="actionbar"><div class="waitmsg">${res.loser === v.meId ? "You lose a die" : `${nm(res.loser)} loses a die`}</div></div>`;
-    if (mine && !liftedMine) return `<div class="actionbar active"><div><div class="waitmsg">Dudo! Lift your cup when you're ready</div>
-      <p class="muted small" style="margin:6px 0 0">Everyone lifts in their own time. The count builds as each cup comes up.</p></div>
-      <div class="dudocol"><button class="go liftbtn" data-act="lift" ${st.stage === "call" ? "disabled" : ""}>Lift your cup</button></div></div>`;
-    return `<div class="actionbar"><div><div class="waitmsg">Waiting for cups…</div><p class="muted small" style="margin:6px 0 0">Still to lift: ${pending.join(", ") || "nobody"}</p></div><div class="dudocol">${hostLift}</div></div>`;
+function meHTML(s, st) {
+  const v = V(), m = s.p, res = S.ui.reveal?.res;
+  let row = "", under = "";
+  const btn = (label, act, cls) => `<button class="action ${cls}" data-act="${act}">${label}</button>`;
+  if (v.status === "lobby") row = "";
+  else if (st && res && res.players.some((x) => x.id === m.id)) {
+    const rp = res.players.find((x) => x.id === m.id), lifted = st.lifted.includes(m.id);
+    const dice = lifted ? rp.dice.map((d) => (matches(d, res) ? 0 : d)) : rp.dice;
+    row = `<div class="mydice">${dice.map((d) => d ? die(d, 68, m.colour, "", d === 1 && !lifted) : `<span class="gap"></span>`).join("")}</div>`;
+    if (!lifted && st.stage !== "call") under = btn("Lift your cup", "lift", "green");
+    if (st.stage === "done" && v.status === "reveal") under = btn("Next round", "next", "orange");
+  } else if (v.status === "reveal" && (!st || st.stage === "done")) {
+    under = btn("Next round", "next", "orange");
+  } else if (v.status === "finished") {
+    if (S.mode === "demo" || v.hostId === v.meId) under = btn("Play again", "again", "green");
+  } else if (m.diceCount > 0 && v.status === "bidding") {
+    const open = v.turnId === v.meId || S.ui.peeking;
+    row = open ? `<div class="mydice">${m.dice.map((d) => die(d, 68, m.colour, "", d === 1)).join("")}</div>`
+      : `<div class="covered">${cup(m.colour)}<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button></div>`;
+  } else if (m.diceCount === 0 && v.status === "bidding") {
+    row = `<div class="spect">${v.players.filter((p) => p.diceCount > 0).map((p) => `<span>${p.dice.map((d) => die(d, 20, p.colour)).join("")}</span>`).join("")}</div>`;
   }
-  if (v.status === "reveal") {
-    const starter = v.starterId === v.meId ? "You start" : `${nm(v.starterId)} starts`;
-    return `<div class="actionbar"><div class="waitmsg">${starter} the next round</div><div class="dudocol">${m || S.mode === "demo" ? `<button class="go liftbtn" data-act="next">Next round</button>` : ""}</div></div>`;
-  }
-  if (v.status === "finished") return `<div class="actionbar"><div class="waitmsg">Game over</div></div>`;
-  if (!m || !amIn()) return `<div class="actionbar"><div class="waitmsg">${pById(v.turnId) ? `${faceHTML(pById(v.turnId))} ${nm(v.turnId)} is thinking…` : ""}</div></div>`;
+  return `${seatHTML(s, st)}<div class="mezone" style="left:${s.x}px">${row}${under}</div>`;
+}
 
+function dockHTML() {
+  const v = V(), m = me(); if (!m || v.status !== "bidding" || m.diceCount === 0) return "";
   const myTurn = v.turnId === v.meId;
-  if (!myTurn) {
-    const t = pById(v.turnId);
-    return `<div class="actionbar"><div><div class="waitmsg">${t ? faceHTML(t) : ""} Waiting for ${nm(v.turnId)}…</div>
-      <p class="tobeat" style="margin:8px 0 0">${v.bid ? `Current bid: <b>${bidText(v.bid.qty, v.bid.face)}</b>` : "Nobody has bid yet this round."}</p></div></div>`;
-  }
-
-  // my turn: start from a sensible legal selection
+  const dudo = `<button class="dudo" data-act="dudo" ${myTurn && v.bid ? "" : "disabled"}>${S.ui.dudoArm > Date.now() ? "SURE?" : "DUDO!"}</button>`;
+  if (!myTurn) return dudo;
   const key = `${v.round}-${v.history.length}`, unknown = v.totalDice - m.dice.length;
   const legal = (q, f) => !E.bidError(v.bid, q, f, v.totalDice);
   const bestFace = (q) => { let best = null; for (let f = 2; f <= 6; f++) if (legal(q, f)) { const h = E.countFace(m.dice, f); if (!best || h > best.h) best = { f, h }; } if (!best && legal(q, 1)) best = { f: 1 }; return best?.f ?? null; };
   const minAny = Math.min(...[1, 2, 3, 4, 5, 6].map((f) => E.minQtyFor(v.bid, f, v.totalDice) ?? 99));
   if (S.ui.selKey !== key || !S.ui.sel) {
     S.ui.selKey = key; S.ui.dudoArm = 0;
-    if (!v.bid) {
-      const f = bestFace(1); let q = 1;
-      for (let k = 1; k <= Math.ceil(v.totalDice / 3); k++) if (E.bidChance(m.dice, unknown, k, f) >= 0.55) q = k;
-      S.ui.sel = { qty: q, face: f };
-    } else {
-      const q = Math.min(...[2, 3, 4, 5, 6].map((f) => E.minQtyFor(v.bid, f, v.totalDice) ?? 99));
-      S.ui.sel = q < 99 ? { qty: q, face: bestFace(q) } : { qty: E.minQtyFor(v.bid, 1, v.totalDice), face: 1 };
-    }
+    if (!v.bid) { const f = bestFace(1); let q = 1; for (let k = 1; k <= Math.ceil(v.totalDice / 3); k++) if (E.bidChance(m.dice, unknown, k, f) >= 0.55) q = k; S.ui.sel = { qty: q, face: f }; }
+    else { const q = Math.min(...[2, 3, 4, 5, 6].map((f) => E.minQtyFor(v.bid, f, v.totalDice) ?? 99)); S.ui.sel = q < 99 ? { qty: q, face: bestFace(q) } : { qty: E.minQtyFor(v.bid, 1, v.totalDice), face: 1 }; }
   }
-  const sel = S.ui.sel, err = sel.face ? E.bidError(v.bid, sel.qty, sel.face, v.totalDice) : "Pick a face";
-  const faces = [1, 2, 3, 4, 5, 6].map((f) => `<button class="${sel.face === f ? "sel" : ""}" data-face="${f}" ${legal(sel.qty, f) ? "" : "disabled"}>${die(f, 34)}<span>${FACE_MANY[f]}</span></button>`).join("");
-  const quick = [];
-  if (v.bid) {
-    const { qty: q0, face: f0 } = v.bid;
-    if (legal(q0 + 1, f0)) quick.push([q0 + 1, f0]);
-    if (f0 !== 1 && f0 < 6) quick.push([q0, f0 + 1]);
-    if (f0 !== 1) quick.push([Math.ceil(q0 / 2), 1]);
-    else { const bf = bestFace(2 * q0 + 1); if (bf && legal(2 * q0 + 1, bf)) quick.push([2 * q0 + 1, bf]); }
-  }
-  const odds = S.odds && sel.face && !err ? `Chance it's right: <b>${Math.round(100 * E.bidChance(m.dice, unknown, sel.qty, sel.face))}%</b>` : "";
-  const curOdds = S.odds && v.bid ? ` · chance it's right: <b style="font-size:14px">${Math.round(100 * E.bidChance(m.dice, unknown, v.bid.qty, v.bid.face))}%</b>` : "";
-  const armed = S.ui.dudoArm > Date.now();
-  return `<div class="actionbar active"><div>
-      <div class="tobeat">${v.bid ? `Current bid <b>${bidText(v.bid.qty, v.bid.face)}</b> from ${nm(v.bid.by)}${curOdds}<br>${toBeat(v.bid)}` : `<b>Your opening bid</b><br>${toBeat(null)}`}</div>
-      <div class="build"><div><label>How many</label><div class="qty"><button data-act="q-" ${sel.qty <= minAny ? "disabled" : ""}>−</button><span class="n">${sel.qty}</span><button data-act="q+" ${sel.qty >= v.totalDice ? "disabled" : ""}>+</button></div></div>
-        <div><label>Of which face</label><div class="facepick">${faces}</div></div></div>
-      ${quick.length ? `<div class="quick"><span class="small muted" style="align-self:center">Quick picks:</span>${quick.map(([q, f]) => `<button data-quick="${q}-${f}">${bidText(q, f)}</button>`).join("")}</div>` : ""}
-      <button class="go bidbtn" data-act="bid" ${err ? "disabled" : ""}>${sel.face ? `Bid ${bidText(sel.qty, sel.face).toLowerCase()}` : "Bid"}</button>
-      <div class="why">${err ? esc(err) : odds}</div></div>
-    <div class="dudocol"><button class="dudobtn ${armed ? "confirm" : ""}" data-act="dudo" ${v.bid ? "" : "disabled"}>${armed ? "Sure? Tap again" : "Dudo!"}</button>
-      <span class="small muted" style="text-align:center">${v.bid ? `Think ${nm(v.bid.by)} is bluffing?` : "Nothing to call yet"}</span></div></div>`;
+  const sel = S.ui.sel, err = !sel.face || E.bidError(v.bid, sel.qty, sel.face, v.totalDice);
+  return `${dudo}<div class="dock" style="--c:${m.colour}">
+    <div class="qty"><button data-act="q-" aria-label="One fewer" ${sel.qty <= minAny ? "disabled" : ""}>−</button><span>${sel.qty}</span><button data-act="q+" aria-label="One more" ${sel.qty >= v.totalDice ? "disabled" : ""}>+</button></div>
+    <div class="faces">${[1, 2, 3, 4, 5, 6].map((f) => `<button class="${sel.face === f ? "sel" : ""}" data-face="${f}" aria-label="${FACE_MANY[f]}" ${legal(sel.qty, f) ? "" : "disabled"}>${die(f, 40, m.colour)}</button>`).join("")}</div>
+    <button class="bid" data-act="bid" ${err ? "disabled" : ""}>Bid</button></div>`;
 }
 
-function sideHTML() {
-  const v = V(), isHost = S.mode === "online" && v.hostId === v.meId;
-  const log = v.history.length && v.status !== "lobby"
-    ? v.history.map((h) => `<div class="item" style="--c:${colourOf(h.by)}"><span class="dot"></span>${nm(h.by)}<b>${bidText(h.qty, h.face)}</b></div>`).join("")
-    : `<p class="muted small" style="margin:0">${v.status === "lobby" ? "Bids will show here." : "No bids yet this round."}</p>`;
-  const lr = v.lastResult;
-  const last = lr && v.status === "bidding" ? `<p class="small muted" style="margin:10px 0 0">Last round: ${nm(lr.caller)} called Dudo on ${lr.bidder === v.meId ? "your" : `${nm(lr.bidder)}'s`} ${bidText(lr.qty, lr.face).toLowerCase()}. There ${lr.actual === 1 ? "was" : "were"} ${word(lr.actual)}, so ${lr.loser === v.meId ? "you" : nm(lr.loser)} lost a die.</p>` : "";
-  const people = v.players.map((p) => `<div class="item">${faceHTML(p)}${p.id === v.meId ? "You" : esc(p.name)}
-    <span class="small muted">${p.isBot ? esc(p.style) : ""}</span>
-    ${isHost && p.id !== v.meId && (v.status === "lobby" || p.diceCount > 0) ? `<button class="x" data-kick="${p.id}">Remove</button>` : ""}</div>`).join("");
-  return `<div class="side">
-    <div class="panel"><h3>This round</h3><div class="log">${log}</div>${last}</div>
-    <div class="panel"><h3>React</h3><div class="emotes">${["👏", "😂", "😱", "🤔", "🙈", "🔥"].map((e) => `<button data-emote="${e}">${e}</button>`).join("")}</div></div>
-    <div class="panel"><h3>At the table</h3><div class="people">${people}</div>
-      <label class="small" style="margin-top:10px;display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;color:var(--ink)"><input type="checkbox" data-act="odds" ${S.odds ? "checked" : ""}> Show odds helper</label></div>
-    ${rulesBlock()}</div>`;
+function panelHTML() {
+  const v = V();
+  if (S.ui.panel === "log") {
+    const items = v.history.map((h) => `<div class="li"><i style="background:${colourOf(h.by)}"></i>${nm(h.by)}<b>${bidText(h.qty, h.face)}</b></div>`).join("") || `<div class="li muted">No bids yet</div>`;
+    const people = S.mode === "online" && v.hostId === v.meId ? v.players.filter((p) => p.id !== v.meId).map((p) => `<div class="li">${esc(p.name)}<button class="x" data-kick="${p.id}">Remove</button></div>`).join("") : "";
+    return `<div class="panelpop">${items}${people ? `<div class="sep"></div>${people}` : ""}<div class="sep"></div><label class="li"><input type="checkbox" data-act="odds" ${S.odds ? "checked" : ""}> Odds helper</label></div>`;
+  }
+  if (S.ui.panel === "emo") return `<div class="panelpop emo">${["👏", "😂", "😱", "🤔", "🙈", "🔥"].map((e) => `<button data-emote="${e}">${e}</button>`).join("")}</div>`;
+  return "";
 }
 
 function renderGame() {
   const v = V(), st = S.ui.reveal ? revealState() : null;
   const revealSt = st && (v.status === "reveal" || (v.status === "finished" && st.stage !== "done")) ? st : null;
-  const seats = seatLayout(), openDetails = [...document.querySelectorAll("details")].map((d) => d.open);
-  app.innerHTML = `${SVG_DEFS}<div class="game"><div>
-      <div class="tablewrap ${v.status === "bidding" ? "table-dim" : ""}" id="table"><div class="felt"></div><div class="lamp"></div>
-        ${seats.map((s) => cupHTML(s, revealSt)).join("")}${centreHTML(revealSt)}
-        ${seats.map((s) => bubbleHTML(s, revealSt)).join("")}${seats.map((s) => seatHTML(s, revealSt)).join("")}</div>
-      <div class="hero-zone">${myCupHTML()}${actionBarHTML(revealSt)}</div></div>${sideHTML()}</div>`;
-  document.querySelectorAll("details").forEach((d, i) => { if (openDetails[i]) d.open = true; });
+  const seats = seatLayout(), mine = seats.find((s) => s.me);
+  const myTurn = v.status === "bidding" && v.turnId === v.meId;
+  const turnSeat = seats.find((s) => !s.me && s.p.id === v.turnId && v.status === "bidding");
+  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${myTurn ? "myturn" : ""}" style="--mc:${me()?.colour || "#888"}">
+    <div class="table"></div>${turnSeat ? `<div class="spot" style="left:${turnSeat.x}px;top:${turnSeat.y}px;--c:${turnSeat.p.colour}"></div>` : ""}
+    ${seats.map((s) => cupHTML(s, revealSt)).join("")}${centreHTML(revealSt)}
+    ${seats.filter((s) => !s.me).map((s) => seatHTML(s, revealSt) + bubbleHTML(s)).join("")}
+    ${mine ? meHTML(mine, revealSt) : ""}${dockHTML()}${bannerHTML(revealSt)}
+    <div class="tools">${S.mode === "online" ? `<button class="chip" data-act="copy">Room ${S.code} · copy link</button>` : ""}
+      <button class="ib" data-act="panel-log" aria-label="Bids and settings">☰</button><button class="ib" data-act="panel-emo" aria-label="Reactions">☺</button>
+      <button class="ib" data-act="sound" aria-label="Sound">${S.muted ? "🔇" : "🔊"}</button><button class="ib" data-act="leave" aria-label="Leave">✕</button></div>
+    <div class="brand"><span class="band"></span>Perudo</div>
+    ${panelHTML()}
+  </div></div>`;
+  fitStage();
 }
 
 // ---------------------------------------------------------------- emotes
 function showEmote(id, e) {
-  const s = seatLayout().find((x) => x.p.id === id), t = $("#table"); if (!s || !t) return;
+  const s = seatLayout().find((x) => x.p.id === id), t = $("#stage"); if (!s || !t) return;
   const el = document.createElement("div"); el.className = "emote"; el.textContent = e;
-  el.style.left = s.x + "%"; el.style.top = s.y - 8 + "%"; t.appendChild(el); setTimeout(() => el.remove(), 2300);
+  el.style.left = s.x + "px"; el.style.top = s.y - 70 + "px"; t.appendChild(el); setTimeout(() => el.remove(), 2300);
 }
 function sendEmote(e) {
   showEmote(S.v.meId, e);
   if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "emote", payload: { id: S.v.meId, e } });
 }
+function setPeek(on) {
+  if (S.ui.peeking === on) return;
+  S.ui.peeking = on; render();
+  if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "peek", payload: { id: S.v.meId, on } });
+}
+document.addEventListener("pointerdown", (e) => { if (e.target.closest("[data-peek]")) { e.preventDefault(); setPeek(true); } });
+document.addEventListener("pointerup", () => S.ui.peeking && setPeek(false));
+document.addEventListener("pointercancel", () => S.ui.peeking && setPeek(false));
+function remotePeek(id, on) { PEEK[id] = on ? Date.now() + 6000 : 0; render(); if (on) setTimeout(render, 6100); }
 
 // ---------------------------------------------------------------- actions
 const act = {
@@ -471,6 +445,8 @@ document.addEventListener("click", async (ev) => {
       if (S.ui.dudoArm > Date.now()) { S.ui.dudoArm = 0; return act.dudo(); }
       S.ui.dudoArm = Date.now() + 3000; render(); return;
     case "lift": return act.lift();
+    case "panel-log": S.ui.panel = S.ui.panel === "log" ? null : "log"; return render();
+    case "panel-emo": S.ui.panel = S.ui.panel === "emo" ? null : "emo"; return render();
     case "liftall": return act.liftAll();
     case "next": return act.next();
     case "again": return act.again();
@@ -566,7 +542,8 @@ function demoTick() {
   }
   if (g.status !== "bidding") return;
   const bot = g.players.find((p) => p.id === g.turnId); if (!bot?.bot) return;
-  const [lo, hi] = bot.bot.think; let wait = lo + Math.random() * (hi - lo); if (g.history.length === 0) wait += 600;
+  const wait = store.get("perudo_fast", false) ? 700 : 10000 + Math.random() * 5000;
+  if (Math.random() < 0.6) setTimeout(() => remotePeek(bot.id, true), 1500 + Math.random() * 4000);
   S.demo.timer = setTimeout(() => {
     if (S.mode !== "demo" || S.demo.game !== g || g.turnId !== bot.id) return;
     const mv = E.botMove({ myDice: bot.dice, totalDice: E.totalDiceOf(g), bid: g.bid, history: g.history, me: bot.id }, bot.bot);
@@ -622,6 +599,7 @@ function enterOnline(code) {
     .on("postgres_changes", { event: "*", schema: "public", table: "players", filter: `room_code=eq.${S.code}` }, soon)
     .on("postgres_changes", { event: "*", schema: "public", table: "bids", filter: `room_code=eq.${S.code}` }, soon)
     .on("broadcast", { event: "emote" }, ({ payload }) => showEmote(payload.id, payload.e))
+    .on("broadcast", { event: "peek" }, ({ payload }) => remotePeek(payload.id, payload.on))
     .subscribe((status) => { S.online.live = status === "SUBSCRIBED"; renderTop(); });
   refresh();
 }
