@@ -233,11 +233,9 @@ function render() {
 function rulesBlock() {
   return `<details class="card"><summary>How to play</summary><ul>
     <li>Everyone rolls 5 dice in secret. On your turn, bid how many of one face are on the whole table, e.g. "four 3s".</li>
-    <li>1s (pacos) are wild and count as any face, except in palifico rounds.</li>
+    <li>1s (pacos) are wild and count as any face.</li>
     <li>Each bid must be higher: more dice, or the same number of a higher face. To switch to 1s you can halve the quantity (rounded up); to switch back you need double plus one.</li>
     <li><b>Dudo!</b> If you think the last bid is wrong, call it on your turn. All dice are shown: if the bid was wrong the bidder loses a die, otherwise you do.</li>
-    <li><b>Calza!</b> Anyone except the bidder can say the bid is exactly right. If it is, you win a die back (up to 5); if not, you lose one.</li>
-    <li><b>Palifico:</b> when someone first drops to one die, the next round has no wild 1s and the face can't change (except by players on one die).</li>
     <li>Lose all your dice and you're out. Last player standing wins.</li></ul></details>`;
 }
 
@@ -252,8 +250,6 @@ function renderHome() {
     <div class="card stack">
       <h2>Host a game</h2>
       <p class="muted" style="margin:0">Create a room, then share the link in the Teams chat.</p>
-      <label class="check"><input type="checkbox" id="calza" checked> Allow Calza</label>
-      <label class="check"><input type="checkbox" id="pal" checked> Palifico rounds</label>
       <button class="gold big" id="create" style="width:100%">Create room</button>
     </div>
   </div><div style="margin-top:16px">${rulesBlock()}</div>`;
@@ -267,7 +263,7 @@ function renderHome() {
   };
   $("#create").onclick = async () => {
     const n = getName(); if (!n) return;
-    const { data, error } = await sb.rpc("create_room", { p_client: S.client, p_name: n, p_calza: $("#calza").checked, p_palifico: $("#pal").checked });
+    const { data, error } = await sb.rpc("create_room", { p_client: S.client, p_name: n, p_calza: false, p_palifico: false });
     if (error) return toast(error.message);
     enter(data);
   };
@@ -313,10 +309,6 @@ function renderLobby() {
       <p class="muted" style="margin:0">Room code</p>
       <div class="lobbycode">${S.code}</div>
       <p class="muted" style="margin:0">Share the invite link in the Teams chat. Everyone just types their name.</p>
-      <div class="row" style="justify-content:center">
-        <span class="chip">Calza: <b>${r.use_calza ? "on" : "off"}</b></span>
-        <span class="chip">Palifico: <b>${r.use_palifico ? "on" : "off"}</b></span>
-      </div>
       ${isHost ? `<button class="primary big" id="start" ${S.players.length < 2 ? "disabled" : ""}>Start game (${S.players.length} players)</button>`
                : `<p class="display" style="font-size:20px">Waiting for ${pname(r.host_id)} to start…</p>`}
     </div>
