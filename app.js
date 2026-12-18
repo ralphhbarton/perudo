@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=9";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=9";
+import * as E from "./engine.js?v=11";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=11";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -66,6 +66,16 @@ const faceHTML = (p, mood = "", cls = "") => `<div class="face ${cls}" style="--
 
 // ---------------------------------------------------------------- sound (quiet, mutable)
 let actx;
+function noise(dur) { // dice rattling in a cup: a few short bursts of filtered noise
+  if (S.muted) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const buf = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) { const t = i / actx.sampleRate; d[i] = (Math.random() * 2 - 1) * (Math.sin(t * 42) > 0.2 ? 0.6 : 0.05) * (1 - t / dur); }
+    const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+    f.type = "bandpass"; f.frequency.value = 2400; g.gain.value = 0.12; src.buffer = buf; src.connect(f).connect(g).connect(actx.destination); src.start();
+  } catch {}
+}
 function beep(notes) {
   if (S.muted) return;
   try {
@@ -81,8 +91,10 @@ function beep(notes) {
 }
 const SFX = {
   turn: () => beep([[660, 0.12], [880, 0.18]]), bid: () => beep([[520, 0.06, "triangle"]]),
-  dudo: () => beep([[160, 0.25, "square"], [120, 0.3, "square"]]), lift: () => beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
+  dudo: () => beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]), lift: () => beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
   good: () => beep([[523, 0.1], [659, 0.1], [784, 0.2]]), bad: () => beep([[392, 0.15], [311, 0.3]]),
+  count: (i) => beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
+  rattle: () => noise(0.5),
 };
 
 // ---------------------------------------------------------------- view helpers
@@ -98,9 +110,11 @@ function setView(v) {
   const prev = S.v; S.v = v;
   const hk = v.bid ? `${v.round}-${v.bid.qty}-${v.bid.face}-${v.bid.by}` : null;
   if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); setTimeout(render, 3600); }
-  const r = v.lastResult, rk = r ? `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}` : null;
+  const r = v.lastResult, rk = r ? (r.id || `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}`) : null;
+  if (v.status === "bidding" && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); }
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
+  if (v.status === "bidding" && v.history.length === 0 && S.ui.rattledRound !== v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || "")) { S.ui.rattledRound = v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || ""); S.ui.roundAt = Date.now(); if (prev) SFX.rattle(); }
   if (myTurn && S.ui.turnSeen !== `${v.round}-${v.history.length}`) { S.ui.turnSeen = `${v.round}-${v.history.length}`; if (prev) SFX.turn(); }
   document.title = myTurn ? "● Your turn – Perudo" : "Perudo";
   render();
@@ -110,6 +124,9 @@ function setView(v) {
 // ---------------------------------------------------------------- reveal: each player lifts their own cup
 const T_CALL = 1100, T_VERDICT = 2400;
 function startReveal(key, res) {
+  clearTimeout(S.ui.liftAllT);
+  if (S.mode === "online" && S.v?.hostId === S.v?.meId) S.ui.liftAllT = setTimeout(() => { const st = revealState(); if (st?.stage === "open") rpc("reveal_all", {}); }, 20000);
+  const stg = document.getElementById("stage"); if (stg) { stg.classList.remove("slam"); void stg.offsetWidth; stg.classList.add("slam"); }
   S.ui.revealKey = key; S.ui.reveal = { res, start: Date.now(), verdictAt: null, sig: "" };
   SFX.dudo();
   if (S.mode === "demo") demoScheduleLifts(res);
@@ -119,7 +136,7 @@ function startReveal(key, res) {
     const sig = `${st.stage}-${st.lifted.length}`;
     if (sig !== S.ui.reveal.sig) {
       const prevLifted = +(S.ui.reveal.sig.split("-")[1] || 0);
-      if (st.lifted.length > prevLifted) SFX.lift();
+      if (st.lifted.length > prevLifted) { const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) setTimeout(() => SFX.count(i), 380 + (i - (S.ui.reveal.ticked || 0)) * 90); S.ui.reveal.ticked = c; }
       if (st.stage === "verdict" && !S.ui.reveal.sounded) {
         S.ui.reveal.sounded = true; res.loser === S.v?.meId ? SFX.bad() : SFX.good();
         if (S.mode === "demo") demoEmotes(res);
@@ -128,6 +145,10 @@ function startReveal(key, res) {
     }
     if (st.stage === "done") { clearInterval(S.ui.revealTimer); render(); if (S.mode === "demo") demoTick(); else onlineAutoNext(); }
   }, 80);
+}
+function countNow() {
+  const R = S.ui.reveal; if (!R || !S.v) return 0;
+  return R.res.players.filter((p) => (S.v.revealed || []).includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, R.res)).length, 0);
 }
 function revealState() {
   const R = S.ui.reveal; if (!R || !S.v) return null;
@@ -257,9 +278,9 @@ function seatHTML(s, st) {
   let count = p.diceCount, losing = false;
   if (st && res?.loser === p.id) { count = p.diceCount + 1; losing = st.stage === "verdict" || st.stage === "done"; }
   const tag = st && res?.caller === p.id ? `<span class="tag dudo">DUDO!</span>` : out ? `<span class="tag">OUT</span>` : "";
-  const minus = losing ? `<span class="minus">−1</span>` : "";
+  const minus = losing ? `<span class="minus">−1</span><span class="rolloff">${die(1 + (p.id.length % 6), 34, p.colour)}</span>` : "";
   const dots = turn && !s.me ? `<div class="dots" style="--c:${p.colour}"><i></i><i></i><i></i></div>` : "";
-  return `<div class="pod ${s.me ? "me" : ""} ${turn ? "turn" : ""} ${out ? "out" : ""} ${v.status === "bidding" && !turn ? "dim" : ""}" style="left:${s.x}px;top:${s.y}px;--c:${p.colour}">
+  return `<div class="pod ${s.me ? "me" : ""} ${turn ? "turn" : ""} ${out ? "out" : ""} ${p.diceCount === 1 && v.status === "bidding" ? "lastdie" : ""} ${v.status === "bidding" && !turn ? "dim" : ""}" style="left:${s.x}px;top:${s.y}px;--c:${p.colour}">
     <div class="ring">${faceHTML(p, mood)}${tag}${minus}</div>
     <div class="plate"><div class="nm">${s.me ? "You" : esc(p.name)}</div>${v.status === "lobby" ? (p.id === v.hostId ? `<div class="sub">Host</div>` : "") : pips(p, count, losing)}</div>${dots}</div>`;
 }
@@ -284,7 +305,8 @@ function cupHTML(s, st) {
   }
   if (p.diceCount === 0 || v.status === "finished") return "";
   const pk = peeking(p.id);
-  return `<div data-pid="${p.id}" class="cupspot ${pk ? "peek" : ""} ${v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 700 ? "shake" : ""}" style="${pos}">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
+  const shake = v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 1200;
+  return `<div data-pid="${p.id}" class="cupspot ${pk ? "peek" : ""} ${shake ? "shake" : ""} ${p.diceCount === 1 && v.status === "bidding" ? "last" : ""}" style="${pos};--sd:${(p.seat % 8) * 70}ms">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
 }
 const EYE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
@@ -312,10 +334,10 @@ function centreHTML(st) {
     }
     const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
     const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40;
-    const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * 90}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
+    const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * 90}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""} ${!verdict && i === res.qty - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
     return `<div class="centre" style="${cpos()}"><div class="words ${short ? "short" : made ? "made" : ""}">${bidText(res.qty, res.face)}</div>
       <div class="slots ${made ? "made" : ""}">${row}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(n, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div>
-      ${made ? `<div class="tick">✓</div>` : ""}</div>`;
+      ${made ? `<div class="tick">✓</div>` : ""}</div>${verdict ? winnerPop(res) : ""}`;
   }
   if (!v.bid) return "";
   const b = v.bid, sz = b.qty > 12 ? 24 : 34;
@@ -323,6 +345,11 @@ function centreHTML(st) {
     <div class="bidrow">${Array.from({ length: b.qty }, () => die(b.face, sz)).join("")}</div></div>`;
 }
 
+function winnerPop(res) {
+  const wid = res.actual >= res.qty ? res.bidder : res.caller, w = pById(wid); if (!w) return "";
+  const age = Date.now() - (S.ui.reveal?.verdictAt || 0); if (age > 2300) return "";
+  return `<div class="winpop" style="--c:${w.colour};left:${L.cx}px;top:${L.centre}px"><div class="burst"></div>${faceHTML(w, "happy")}<div class="wn">${wid === S.v.meId ? "You win" : esc(w.name) + " wins"} the round</div></div>`;
+}
 const cpos = () => `left:${L.cx}px;top:${L.centre}px`;
 function bannerHTML(st) {
   const v = V(), res = S.ui.reveal?.res;
@@ -344,10 +371,11 @@ function meHTML(s, st) {
     const dice = lifted ? rp.dice.map((d) => (matches(d, res) ? 0 : d)) : rp.dice;
     row = `<div class="mydice">${dice.map((d) => d ? die(d, 68, m.colour, "", d === 1 && !lifted) : `<span class="gap"></span>`).join("")}</div>`;
     if (!lifted && st.stage === "open") under = btn("Lift your cup", "lift", "green");
+    else if (st.stage === "open" && S.mode === "online" && v.hostId === v.meId && st.t > 8000) under = btn("Lift all cups", "liftall", "green");
     if (st.stage === "done" && v.status === "reveal") under = btn("Next round", "next", "orange");
   } else if (v.status === "reveal" && (!st || st.stage === "done")) {
     under = btn("Next round", "next", "orange");
-  } else if (v.status === "finished") {
+  } else if (v.status === "finished" && (!st || st.stage === "done")) {
     if (S.mode === "demo" || v.hostId === v.meId) under = btn("Play again", "again", "green");
   } else if (m.diceCount > 0 && v.status === "bidding") {
     const dice = `<div class="mydice">${m.dice.map((d) => die(d, 68, m.colour, "", d === 1)).join("")}</div>`;
@@ -423,6 +451,7 @@ function renderGame() {
 
 // ---------------------------------------------------------------- emotes
 function showEmote(id, e) {
+  if (!S.v) return;
   const s = seatLayout().find((x) => x.p.id === id), t = $("#stage"); if (!s || !t) return;
   const el = document.createElement("div"); el.className = "emote"; el.textContent = e;
   el.style.left = s.x + "px"; el.style.top = s.y - 70 + "px"; t.appendChild(el); setTimeout(() => el.remove(), 2300);
@@ -438,6 +467,9 @@ function setPeek(on) {
 }
 document.addEventListener("pointerdown", (e) => { if (e.target.closest("[data-peek]")) { e.preventDefault(); setPeek(true); } });
 document.addEventListener("pointerup", () => S.ui.peeking && setPeek(false));
+document.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && e.target.closest?.("[data-peek]")) { e.preventDefault(); setPeek(true); } });
+document.addEventListener("keyup", (e) => { if ((e.key === " " || e.key === "Enter") && S.ui.peeking) setPeek(false); });
+window.addEventListener("blur", () => S.ui.peeking && setPeek(false));
 document.addEventListener("pointercancel", () => S.ui.peeking && setPeek(false));
 function remotePeek(id, on) {
   PEEK[id] = on ? Date.now() + 6000 : 0;
@@ -452,7 +484,7 @@ const act = {
   dudo: () => S.mode === "demo" ? demoAct(() => E.applyDudo(S.demo.game, "me")) : rpc("call_dudo", {}),
   lift: () => S.mode === "demo" ? demoLift("me") : rpc("reveal_cup", {}),
   liftAll: () => rpc("reveal_all", {}),
-  next: () => S.mode === "demo" ? demoNext() : rpc("next_round", {}),
+  next: () => S.mode === "demo" ? demoNext() : rpc("next_round", { p_round: S.v.round }),
   again: () => S.mode === "demo" ? startDemo() : rpc("start_game", {}),
   start: () => rpc("start_game", {}),
 };
@@ -487,7 +519,7 @@ document.addEventListener("click", async (ev) => {
     case "sound": S.muted = !S.muted; store.set("perudo_muted", S.muted); return renderTop();
     case "odds": S.odds = b.checked; store.set("perudo_odds", S.odds); return render();
     case "copy": return navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + S.code).then(() => toast("Invite link copied – paste it in the Teams chat", true));
-    case "leave": return leave();
+    case "leave": if (S.mode === "online" && S.v?.status === "bidding" && amIn() && !confirm("Leave the game? You'll be out.")) return; return leaveRoom();
     case "bots-": S.demo.bots = Math.max(1, S.demo.bots - 1); return render();
     case "bots+": S.demo.bots = Math.min(7, S.demo.bots + 1); return render();
     case "demo": if (!needName()) return; return startDemo();
@@ -519,6 +551,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.
 setInterval(() => { if (S.ui.dudoArm && S.ui.dudoArm < Date.now()) { S.ui.dudoArm = 0; render(); } }, 400);
 function needName() { if (!S.name.trim()) { toast("Enter your name first"); $("#nm")?.focus(); return false; } return true; }
 
+async function leaveRoom() {
+  if (S.mode === "online" && S.code) await sb.rpc("leave_room", { p_code: S.code, p_client: S.client });
+  leave();
+}
 function leave() {
   clearTimeout(S.demo.timer); S.demo.liftTimers.forEach(clearTimeout); clearInterval(S.ui.revealTimer);
   if (S.online.channel) sb.removeChannel(S.online.channel);
@@ -613,7 +649,7 @@ async function refresh() {
     status: room.status, round: room.round, hostId: room.host_id, meId: S.client, turnId: room.turn_id, starterId: room.starter_id,
     bid: room.bid_qty ? { qty: room.bid_qty, face: room.bid_face, by: room.bid_by } : null,
     history: b.data.filter((x) => x.round === room.round).map((x) => ({ qty: x.qty, face: x.face, by: x.player_id })),
-    lastResult: lr ? { caller: lr.caller, bidder: lr.bidder, qty: lr.qty, face: lr.face, actual: lr.actual, loser: lr.loser,
+    lastResult: lr ? { id: lr.id, caller: lr.caller, bidder: lr.bidder, qty: lr.qty, face: lr.face, actual: lr.actual, loser: lr.loser,
       players: (lr.players || []).map((x) => ({ ...x, dice: [...x.dice].sort((a, c) => a - c) })) } : null,
     winnerId: room.winner_id, revealed: room.revealed || [],
     totalDice: p.data.reduce((a, x) => a + x.dice_count, 0),
@@ -638,7 +674,7 @@ function enterOnline(code) {
 }
 function onlineAutoNext() {
   const v = S.v; if (S.mode !== "online" || v?.status !== "reveal" || v.hostId !== v.meId) return;
-  const round = v.round; setTimeout(() => { if (S.v?.status === "reveal" && S.v.round === round) rpc("next_round", {}); }, 8000);
+  const round = v.round; setTimeout(() => { if (S.v?.status === "reveal" && S.v.round === round) rpc("next_round", { p_round: round }); }, 8000);
 }
 setInterval(() => { if (S.mode === "online" && (!S.online.live || document.visibilityState === "visible")) refresh(); }, 4000);
 
