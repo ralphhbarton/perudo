@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=15";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=15";
+import * as E from "./engine.js?v=19";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=19";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -399,7 +399,7 @@ function meHTML(s, st) {
       // dice loose on the table, cup standing upright beside them: press, wiggle, let go
       const scooped = S.ui.scoopRound === v.round, loose = S.ui.looseFor === v.round ? S.ui.loose : (S.ui.looseFor = v.round, S.ui.loose = m.dice.map(() => 1 + Math.floor(Math.random() * 6)));
       row = `<div class="pickup ${scooped ? "scooped" : ""}" id="mycup" style="--c:${m.colour}">
-        <div class="loose">${loose.map((d, i) => `<span style="--i:${i};--tx:${[184, 122, -60, -122, -184][i] ?? 0}px">${die(d, 54, m.colour)}</span>`).join("")}</div>
+        <div class="loose">${loose.map((d, i) => `<span style="--i:${i};--tx:${[184, 122, -60, -122, -184][i] ?? 0}px;--at:${[240, 330, 640, 740, 840][i] ?? 500}ms">${die(d, 54, m.colour)}</span>`).join("")}</div>
         <div class="upcup" data-cupgrab role="button" tabindex="0" aria-label="Pick up your cup and shake it">
           <svg class="ringmeter" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="fill" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:100"/></svg>
           <div class="rim">${[0, 1, 2].map((i) => `<span style="--i:${i}">${die(1 + i * 2, 18, m.colour)}</span>`).join("")}</div>${cupUp(m.colour)}</div></div>`;
@@ -494,7 +494,7 @@ document.addEventListener("pointerdown", (e) => {
   if (g) {
     e.preventDefault(); g.setPointerCapture?.(e.pointerId);
     const box = document.getElementById("mycup");
-    if (S.ui.scoopRound !== S.v.round) { S.ui.scoopRound = S.v.round; box.classList.add("scooping"); [0, 90, 180, 270, 360].forEach((t) => setTimeout(() => SFX.clink(), 120 + t)); }
+    if (S.ui.scoopRound !== S.v.round) { S.ui.scoopRound = S.v.round; box.classList.add("scooping"); [240, 330, 640, 740, 840].forEach((t) => setTimeout(() => SFX.clink(), t + 60)); }
     box.classList.add("held");
     S.ui.drag = { el: g, box, x0: e.clientX, y0: e.clientY, lastX: e.clientX, dir: 0, travel: 0, energy: 0, lastBeat: 0 };
   }
@@ -523,8 +523,8 @@ function endDrag() {
 }
 function slamDown(el) { // flip the cup mouth-down onto the table
   el.style.transform = ""; el.classList.add("slamming"); broadcastShake(true);
-  setTimeout(() => { SFX.slam(); const st = document.getElementById("stage"); st?.classList.remove("thump"); void st?.offsetWidth; st?.classList.add("thump"); }, 260);
-  setTimeout(() => { S.ui.shakenRound = S.v?.round; render(); }, 420);
+  setTimeout(() => { SFX.slam(); const st = document.getElementById("stage"); st?.classList.remove("thump"); void st?.offsetWidth; st?.classList.add("thump"); }, 470);
+  setTimeout(() => { S.ui.shakenRound = S.v?.round; render(); }, 760);
 }
 document.addEventListener("pointerup", endDrag);
 document.addEventListener("pointercancel", endDrag);
@@ -534,8 +534,8 @@ function autoShake() { // when your turn comes first, or from the keyboard: a qu
   const box = document.getElementById("mycup"), cupEl = box?.querySelector("[data-cupgrab]");
   if (!box || !cupEl) { S.ui.shakenRound = S.v?.round; return render(); }
   S.ui.scoopRound = S.v.round; box.classList.add("scooping", "held", "auto");
-  [0, 160, 320, 480, 640].forEach((t) => setTimeout(() => SFX.rattleHit(), 300 + t)); broadcastShake();
-  setTimeout(() => { box.classList.remove("held"); slamDown(cupEl); }, 1150);
+  [0, 160, 320, 480, 640].forEach((t) => setTimeout(() => SFX.rattleHit(), 1100 + t)); broadcastShake();
+  setTimeout(() => { box.classList.remove("held"); slamDown(cupEl); }, 1900);
 }
 function remoteShake(id, done) {
   const el = document.querySelector(`[data-pid="${id}"]`); if (!el) return;
