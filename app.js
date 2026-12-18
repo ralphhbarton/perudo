@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=11";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=11";
+import * as E from "./engine.js?v=13";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=13";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -95,6 +95,8 @@ const SFX = {
   good: () => beep([[523, 0.1], [659, 0.1], [784, 0.2]]), bad: () => beep([[392, 0.15], [311, 0.3]]),
   count: (i) => beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
   rattle: () => noise(0.5),
+  rattleHit: () => noise(0.13),
+  slam: () => beep([[90, 0.12, "square"], [60, 0.2, "sine"]]),
 };
 
 // ---------------------------------------------------------------- view helpers
@@ -109,12 +111,13 @@ const matches = (d, res) => d === res.face || (res.face !== 1 && d === 1);
 function setView(v) {
   const prev = S.v; S.v = v;
   const hk = v.bid ? `${v.round}-${v.bid.qty}-${v.bid.face}-${v.bid.by}` : null;
-  if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); setTimeout(render, 3600); }
+  if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); setTimeout(render, 4600); }
   const r = v.lastResult, rk = r ? (r.id || `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}`) : null;
   if (v.status === "bidding" && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); }
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   if (v.status === "bidding" && v.history.length === 0 && S.ui.rattledRound !== v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || "")) { S.ui.rattledRound = v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || ""); S.ui.roundAt = Date.now(); if (prev) SFX.rattle(); }
+  if (myTurn && S.ui.shakenRound !== v.round && !S.ui.autoShaking) { S.ui.autoShaking = true; setTimeout(() => { S.ui.autoShaking = false; if (S.ui.shakenRound !== S.v?.round && !S.ui.drag) autoShake(); }, 250); }
   if (myTurn && S.ui.turnSeen !== `${v.round}-${v.history.length}`) { S.ui.turnSeen = `${v.round}-${v.history.length}`; if (prev) SFX.turn(); }
   document.title = myTurn ? "● Your turn – Perudo" : "Perudo";
   render();
@@ -122,7 +125,7 @@ function setView(v) {
 }
 
 // ---------------------------------------------------------------- reveal: each player lifts their own cup
-const T_CALL = 1100, T_VERDICT = 2400;
+const T_CALL = 1300, T_VERDICT = 3400, T_FLY = 1100, T_GAP = 220;
 function startReveal(key, res) {
   clearTimeout(S.ui.liftAllT);
   if (S.mode === "online" && S.v?.hostId === S.v?.meId) S.ui.liftAllT = setTimeout(() => { const st = revealState(); if (st?.stage === "open") rpc("reveal_all", {}); }, 20000);
@@ -136,7 +139,7 @@ function startReveal(key, res) {
     const sig = `${st.stage}-${st.lifted.length}`;
     if (sig !== S.ui.reveal.sig) {
       const prevLifted = +(S.ui.reveal.sig.split("-")[1] || 0);
-      if (st.lifted.length > prevLifted) { const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) setTimeout(() => SFX.count(i), 380 + (i - (S.ui.reveal.ticked || 0)) * 90); S.ui.reveal.ticked = c; }
+      if (st.lifted.length > prevLifted) { const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) setTimeout(() => SFX.count(i), T_FLY - 150 + (i - (S.ui.reveal.ticked || 0)) * T_GAP); S.ui.reveal.ticked = c; }
       if (st.stage === "verdict" && !S.ui.reveal.sounded) {
         S.ui.reveal.sounded = true; res.loser === S.v?.meId ? SFX.bad() : SFX.good();
         if (S.mode === "demo") demoEmotes(res);
@@ -158,7 +161,12 @@ function revealState() {
   const counted = R.res.players.filter((p) => lifted.includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, R.res)).length, 0);
   // the bid is made as soon as enough dice are showing; a short count waits for every cup
   if (lifted.length < ids.length && counted < R.res.qty) return { stage: "open", lifted, t };
-  if (!R.verdictAt) R.verdictAt = Date.now();
+  if (!R.verdictAt) { // let the last cup's dice finish flying in before the result
+    const lastId = lifted[lifted.length - 1], lp = R.res.players.find((p) => p.id === lastId);
+    const n = lp ? lp.dice.filter((d) => matches(d, R.res)).length : 0;
+    R.verdictAt = Date.now() + T_FLY + n * T_GAP + 300;
+  }
+  if (Date.now() < R.verdictAt) return { stage: "settle", lifted, t };
   return { stage: Date.now() - R.verdictAt < T_VERDICT ? "verdict" : "done", lifted, t };
 }
 
@@ -287,7 +295,7 @@ function seatHTML(s, st) {
 function bubbleHTML(s) {
   const v = V(), p = s.p;
   if (v.status !== "bidding" || !v.bid || v.bid.by !== p.id || s.me) return "";
-  const age = Date.now() - S.ui.bidAt; if (age > 3500) return "";
+  const age = Date.now() - S.ui.bidAt; if (age > 4500) return "";
   const y = s.top ? s.y + 92 : s.y - 104;
   return `<div class="bubble ${age < 400 ? "fresh" : ""}" style="left:${s.x}px;top:${y}px;--c:${p.colour}">${bidText(v.bid.qty, v.bid.face)} ${die(v.bid.face, 22)}</div>`;
 }
@@ -308,6 +316,7 @@ function cupHTML(s, st) {
   const shake = v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 1200;
   return `<div data-pid="${p.id}" class="cupspot ${pk ? "peek" : ""} ${shake ? "shake" : ""} ${p.diceCount === 1 && v.status === "bidding" ? "last" : ""}" style="${pos};--sd:${(p.seat % 8) * 70}ms">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
 }
+const SHAKE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 8c2-2 4-2 6 0M3 16c2 2 4 2 6 0M15 8c2-2 4-2 6 0M15 16c2 2 4 2 6 0"/></svg>`;
 const EYE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
 function centreHTML(st) {
@@ -334,7 +343,7 @@ function centreHTML(st) {
     }
     const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
     const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40;
-    const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * 90}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""} ${!verdict && i === res.qty - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
+    const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * T_GAP}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""} ${!verdict && i === res.qty - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
     return `<div class="centre" style="${cpos()}"><div class="words ${short ? "short" : made ? "made" : ""}">${bidText(res.qty, res.face)}</div>
       <div class="slots ${made ? "made" : ""}">${row}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(n, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div>
       ${made ? `<div class="tick">✓</div>` : ""}</div>${verdict ? winnerPop(res) : ""}`;
@@ -347,7 +356,7 @@ function centreHTML(st) {
 
 function winnerPop(res) {
   const wid = res.actual >= res.qty ? res.bidder : res.caller, w = pById(wid); if (!w) return "";
-  const age = Date.now() - (S.ui.reveal?.verdictAt || 0); if (age > 2300) return "";
+  const age = Date.now() - (S.ui.reveal?.verdictAt || 0); if (age < 0 || age > 3200) return "";
   return `<div class="winpop" style="--c:${w.colour};left:${L.cx}px;top:${L.centre}px"><div class="burst"></div>${faceHTML(w, "happy")}<div class="wn">${wid === S.v.meId ? "You win" : esc(w.name) + " wins"} the round</div></div>`;
 }
 const cpos = () => `left:${L.cx}px;top:${L.centre}px`;
@@ -379,9 +388,12 @@ function meHTML(s, st) {
     if (S.mode === "demo" || v.hostId === v.meId) under = btn("Play again", "again", "green");
   } else if (m.diceCount > 0 && v.status === "bidding") {
     const dice = `<div class="mydice">${m.dice.map((d) => die(d, 68, m.colour, "", d === 1)).join("")}</div>`;
-    if (v.turnId === v.meId) row = dice;
-    else { row = `<div class="covered ${S.ui.peeking ? "peeking" : ""}" id="mycup">${dice}<div class="bigcup">${cup(m.colour)}</div></div>`;
-      under = `<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button>`; }
+    const shaken = S.ui.shakenRound === v.round;
+    if (v.turnId === v.meId && shaken) row = dice;
+    else { row = `<div class="covered ${S.ui.peeking ? "peeking" : ""} " id="mycup">${dice}<div class="bigcup">${cup(m.colour)}</div></div>`;
+      if (!shaken) row = row.replace('<div class="bigcup">', '<div class="bigcup grab" data-cupgrab role="button" tabindex="0" aria-label="Grab and shake your cup">');
+      under = shaken ? `<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button>`
+        : `<div class="shakehint" style="--c:${m.colour}">${SHAKE} Shake</div>`; }
   } else if (m.diceCount === 0 && v.status === "bidding") {
     row = `<div class="spect">${v.players.filter((p) => p.diceCount > 0).map((p) => `<span>${p.dice.map((d) => die(d, 20, p.colour)).join("")}</span>`).join("")}</div>`;
   }
@@ -465,7 +477,44 @@ function setPeek(on) {
   S.ui.peeking = on; document.getElementById("mycup")?.classList.toggle("peeking", on);
   if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "peek", payload: { id: S.v.meId, on } });
 }
-document.addEventListener("pointerdown", (e) => { if (e.target.closest("[data-peek]")) { e.preventDefault(); setPeek(true); } });
+document.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("[data-peek]")) { e.preventDefault(); setPeek(true); }
+  const g = e.target.closest("[data-cupgrab]");
+  if (g) { e.preventDefault(); g.setPointerCapture?.(e.pointerId); S.ui.drag = { el: g, x0: e.clientX, y0: e.clientY, lastX: e.clientX, dir: 0, travel: 0, energy: 0, lastBeat: 0 }; g.classList.add("held"); }
+});
+document.addEventListener("pointermove", (e) => {
+  const D = S.ui.drag; if (!D) return;
+  const k = (document.getElementById("stage")?.getBoundingClientRect().width || L.W) / L.W;
+  const dx = Math.max(-110, Math.min(110, (e.clientX - D.x0) / k)), dy = Math.max(-70, Math.min(20, (e.clientY - D.y0) / k));
+  const vx = e.clientX - D.lastX, dir = Math.sign(vx);
+  if (dir && dir !== D.dir) { // a change of direction rattles the dice
+    if (D.travel > 18) { D.energy++; SFX.rattleHit(); if (Date.now() - D.lastBeat > 250) { D.lastBeat = Date.now(); broadcastShake(); } }
+    D.dir = dir; D.travel = 0;
+  }
+  D.travel += Math.abs(vx) / k; D.lastX = e.clientX;
+  D.el.style.transform = `translate(calc(-50% + ${dx}px), ${dy - 20}px) rotate(${Math.max(-25, Math.min(25, vx * 1.2))}deg)`;
+  D.el.querySelector(".cup").style.filter = `drop-shadow(0 ${18 - dy / 4}px 14px rgba(0,0,0,.5))`;
+  if (D.energy >= 6) D.el.classList.add("ready");
+});
+function endDrag() {
+  const D = S.ui.drag; if (!D) return; S.ui.drag = null;
+  D.el.classList.remove("held"); D.el.style.transform = ""; D.el.querySelector(".cup").style.filter = "";
+  if (D.energy >= 6) { SFX.slam(); S.ui.shakenRound = S.v?.round; setTimeout(render, 380); }
+}
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+document.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && e.target.closest?.("[data-cupgrab]")) { e.preventDefault(); autoShake(); } });
+function broadcastShake() { if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "shake", payload: { id: S.v.meId } }); }
+function autoShake() { // used when your turn arrives before you've shaken, and for keyboard players
+  const cupEl = document.querySelector("#mycup .bigcup");
+  if (cupEl) { cupEl.classList.add("autoshake"); }
+  [0, 160, 320, 480].forEach((t) => setTimeout(() => SFX.rattleHit(), t)); broadcastShake();
+  setTimeout(() => { SFX.slam(); S.ui.shakenRound = S.v?.round; render(); }, 900);
+}
+function remoteShake(id) {
+  const el = document.querySelector(`[data-pid="${id}"]`); if (!el) return;
+  el.classList.remove("rattle"); void el.offsetWidth; el.classList.add("rattle"); setTimeout(() => el.classList.remove("rattle"), 1300);
+}
 document.addEventListener("pointerup", () => S.ui.peeking && setPeek(false));
 document.addEventListener("keydown", (e) => { if ((e.key === " " || e.key === "Enter") && e.target.closest?.("[data-peek]")) { e.preventDefault(); setPeek(true); } });
 document.addEventListener("keyup", (e) => { if ((e.key === " " || e.key === "Enter") && S.ui.peeking) setPeek(false); });
@@ -579,7 +628,7 @@ function startDemo() {
     ...bots.map((b, i) => ({ id: "b" + i, name: b.name, bot: b.p, style: b.style, animal: animals[i % animals.length], colour: colours[i % colours.length] }))];
   S.mode = "demo"; S.demo.game = E.createLocalGame(players); S.demo.revealed = [];
   S.ui = { ...S.ui, reveal: null, revealKey: null, bidKey: null, selKey: null, roundAt: Date.now() };
-  history.replaceState(null, "", location.pathname); publishDemo();
+  history.replaceState(null, "", location.pathname); publishDemo(); botShakes();
 }
 function publishDemo() {
   const g = S.demo.game, iAmOut = g.players.find((p) => p.id === "me").diceCount === 0;
@@ -598,9 +647,10 @@ function demoScheduleLifts(res) {
   const ids = res.players.map((p) => p.id), i0 = Math.max(0, ids.indexOf(res.caller));
   const order = [...ids.slice(i0), ...ids.slice(0, i0)].filter((id) => id !== "me");
   let t = T_CALL + 500;
-  for (const id of order) { t += 700 + Math.random() * 900; S.demo.liftTimers.push(setTimeout(() => demoLift(id), t)); }
+  for (const id of order) { t += 1500 + Math.random() * 1300; S.demo.liftTimers.push(setTimeout(() => demoLift(id), t)); }
 }
-function demoNext() { const g = S.demo.game; if (g.status !== "reveal") return; S.ui.reveal = null; S.demo.revealed = []; E.startRound(g); S.ui.roundAt = Date.now(); publishDemo(); }
+function demoNext() { const g = S.demo.game; if (g.status !== "reveal") return; S.ui.reveal = null; S.demo.revealed = []; E.startRound(g); S.ui.roundAt = Date.now(); publishDemo(); botShakes(); }
+function botShakes() { for (const p of S.demo.game.players) if (p.bot && p.diceCount > 0) setTimeout(() => remoteShake(p.id), 300 + Math.random() * 2500); }
 function demoTick() {
   const g = S.demo.game; if (!g || S.mode !== "demo") return;
   clearTimeout(S.demo.timer);
@@ -611,7 +661,7 @@ function demoTick() {
   }
   if (g.status !== "bidding") return;
   const bot = g.players.find((p) => p.id === g.turnId); if (!bot?.bot) return;
-  const wait = store.get("perudo_fast", false) ? 700 : 10000 + Math.random() * 5000;
+  const wait = store.get("perudo_fast", false) ? 700 : 10000 + Math.random() * 5000 + (g.history.length === 0 ? 2500 : 0);
   if (Math.random() < 0.7) { const t0 = 1500 + Math.random() * 5000; setTimeout(() => remotePeek(bot.id, true), t0); setTimeout(() => remotePeek(bot.id, false), t0 + 1800 + Math.random() * 1500); }
   S.demo.timer = setTimeout(() => {
     if (S.mode !== "demo" || S.demo.game !== g || g.turnId !== bot.id) return;
@@ -669,6 +719,7 @@ function enterOnline(code) {
     .on("postgres_changes", { event: "*", schema: "public", table: "bids", filter: `room_code=eq.${S.code}` }, soon)
     .on("broadcast", { event: "emote" }, ({ payload }) => showEmote(payload.id, payload.e))
     .on("broadcast", { event: "peek" }, ({ payload }) => remotePeek(payload.id, payload.on))
+    .on("broadcast", { event: "shake" }, ({ payload }) => remoteShake(payload.id))
     .subscribe((status) => { S.online.live = status === "SUBSCRIBED"; renderTop(); });
   refresh();
 }
