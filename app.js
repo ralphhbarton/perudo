@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=7";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=7";
+import * as E from "./engine.js?v=9";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=9";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -134,33 +134,40 @@ function revealState() {
   const ids = R.res.players.map((p) => p.id), lifted = ids.filter((id) => (S.v.revealed || []).includes(id));
   const t = Date.now() - R.start;
   if (t < T_CALL) return { stage: "call", lifted: [], t };
-  if (lifted.length < ids.length) return { stage: "open", lifted, t };
+  const counted = R.res.players.filter((p) => lifted.includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, R.res)).length, 0);
+  // the bid is made as soon as enough dice are showing; a short count waits for every cup
+  if (lifted.length < ids.length && counted < R.res.qty) return { stage: "open", lifted, t };
   if (!R.verdictAt) R.verdictAt = Date.now();
   return { stage: Date.now() - R.verdictAt < T_VERDICT ? "verdict" : "done", lifted, t };
 }
 
 // ---------------------------------------------------------------- layout: a fixed 1440x900 stage, scaled to fit
-const CX = 720, CY = 380;
+const LAYOUTS = {
+  land: { W: 1440, H: 900, table: [70, 70, 1300, 610], cx: 720, cy: 380, sr: [575, 265], cr: [420, 135], me: [720, 640], mez: 738, centre: 345, dudo: [236, 680], dock: [960, 640], ang: [160, 220] },
+  port: { W: 1000, H: 1530, table: [70, 90, 860, 1000], cx: 500, cy: 590, sr: [395, 480], cr: [270, 330], me: [500, 1075], mez: 1165, centre: 560, dudo: [70, 1290], dock: [320, 1262], ang: [140, 260] },
+};
+let L = LAYOUTS.land;
+const pickLayout = () => (L = window.innerWidth / window.innerHeight < 0.95 ? LAYOUTS.port : LAYOUTS.land);
 function seatLayout() {
   const v = V(), sorted = [...v.players].sort((a, b) => a.seat - b.seat);
   let start = sorted.findIndex((p) => p.id === v.meId); if (start < 0) start = 0;
   const n = sorted.length, others = n - 1;
   return sorted.map((p, i) => {
     const k = (i - start + n) % n;
-    if (k === 0 && p.id === v.meId) return { p, me: true, x: CX, y: 640 };
+    if (k === 0 && p.id === v.meId) return { p, me: true, x: L.me[0], y: L.me[1] };
     const kk = p.id === v.meId ? k : (v.players.some((q) => q.id === v.meId) ? k - 1 : k);
-    const deg = others <= 1 ? 270 : 160 + (kk * 220) / (others - 1);
+    const deg = others <= 1 ? 270 : L.ang[0] + (kk * L.ang[1]) / (others - 1);
     const a = (deg * Math.PI) / 180, c = Math.cos(a), si = Math.sin(a);
-    const x = CX + 575 * c, y = CY + 265 * si;
-    return { p, x, y, cx: CX + 420 * c, cy: CY + 135 * si, top: si < -0.6 };
+    const x = L.cx + L.sr[0] * c, y = L.cy + L.sr[1] * si;
+    return { p, x, y, cx: L.cx + L.cr[0] * c, cy: L.cy + L.cr[1] * si, top: si < -0.6 };
   });
 }
 function fitStage() {
   const st = document.getElementById("stage"); if (!st) return;
-  const k = Math.min(window.innerWidth / 1440, (window.innerHeight - 4) / 900);
-  st.style.transform = `scale(${k})`; st.parentElement.style.height = 900 * k + "px"; st.parentElement.style.width = 1440 * k + "px";
+  const k = Math.min(window.innerWidth / L.W, (window.innerHeight - 4) / L.H);
+  st.style.transform = `scale(${k})`; st.parentElement.style.height = L.H * k + "px"; st.parentElement.style.width = L.W * k + "px";
 }
-window.addEventListener("resize", fitStage);
+window.addEventListener("resize", () => { const was = L; pickLayout(); if (was !== L && S.ui.view === "game") render(); else fitStage(); });
 
 // ---------------------------------------------------------------- render
 function render() {
@@ -176,7 +183,8 @@ function render() {
 }
 
 function renderTop() {
-  top.style.display = S.mode && S.v && S.ui.view === "game" ? "none" : "";
+  const joining = S.mode === "online" && S.v && !me() && (S.v.status === "lobby" || S.v.status === "finished");
+  top.style.display = S.mode && S.v && !joining ? "none" : "";
   let right = "";
   if (S.mode === "online" && S.code) right = `<span class="chip">Room <b>${S.code}</b></span>
     <span class="chip" title="${S.online.live ? "Live updates connected" : "Live connection blocked, refreshing every few seconds"}">${S.online.live ? "● Live" : "○ Polling"}</span>
@@ -272,11 +280,11 @@ function cupHTML(s, st) {
       const rest = rp.dice.filter((d) => !matches(d, res));
       return rest.length ? `<div class="pile" style="${pos}">${rest.map((d) => die(d, 30, p.colour)).join("")}</div>` : "";
     }
-    return `<div class="cupspot wobble" style="${pos}">${cup(p.colour)}</div>`;
+    return `<div class="cupspot ${st.stage === "open" ? "wobble" : ""}" style="${pos}">${cup(p.colour)}</div>`;
   }
   if (p.diceCount === 0 || v.status === "finished") return "";
   const pk = peeking(p.id);
-  return `<div class="cupspot ${pk ? "peek" : ""} ${v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 700 ? "shake" : ""}" style="${pos}">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
+  return `<div data-pid="${p.id}" class="cupspot ${pk ? "peek" : ""} ${v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 700 ? "shake" : ""}" style="${pos}">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
 }
 const EYE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
 
@@ -284,28 +292,38 @@ function centreHTML(st) {
   const v = V();
   if (v.status === "lobby") {
     const isHost = v.hostId === v.meId;
-    return `<div class="centre"><div class="code">${S.code}</div>${isHost ? `<button class="go big" data-act="start" ${v.players.length < 2 ? "disabled" : ""}>Start game</button>` : ""}</div>`;
+    return `<div class="centre" style="${cpos()}"><div class="code">${S.code}</div>${isHost ? `<button class="go big" data-act="start" ${v.players.length < 2 ? "disabled" : ""}>Start game</button>` : ""}</div>`;
   }
   if (v.status === "finished" && (!st || st.stage === "done")) {
     const w = pById(v.winnerId) || { animal: "fox", colour: "#888" };
-    return `<div class="centre"><div class="winner" style="--c:${w.colour}">${faceHTML(w, "happy")}</div><div class="words">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div></div>`;
+    return `<div class="centre" style="${cpos()}"><div class="winner" style="--c:${w.colour}">${faceHTML(w, "happy")}</div><div class="words">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div></div>`;
   }
   if (st) {
     const res = S.ui.reveal.res, order = res.players.map((p) => p.id);
     const slots = [];
-    for (const id of order) if (st.lifted.includes(id)) { const p = res.players.find((x) => x.id === id); for (const d of p.dice) if (matches(d, res)) slots.push({ d, c: pById(id)?.colour || "#fbf5e8" }); }
-    const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty;
+    const R = S.ui.reveal; R.liftedAt = R.liftedAt || {};
+    const seatsNow = seatLayout();
+    for (const id of order) if (st.lifted.includes(id)) {
+      if (!R.liftedAt[id]) R.liftedAt[id] = Date.now();
+      const p = res.players.find((x) => x.id === id), sp = seatsNow.find((x) => x.p.id === id);
+      const from = sp ? (sp.me ? [L.me[0], L.mez + 34] : [sp.cx, sp.cy]) : [L.cx, L.cy];
+      const fresh = Date.now() - R.liftedAt[id] < 250; let k = 0;
+      for (const d of p.dice) if (matches(d, res)) slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from, fresh, k: k++ });
+    }
+    const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
     const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40;
-    const row = Array.from({ length: n }, (_, i) => slots[i] ? die(slots[i].d, sz, slots[i].c, "slotdie") : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
-    return `<div class="centre"><div class="words ${short ? "short" : ""}">${bidText(res.qty, res.face)}</div>
-      <div class="slots">${row}</div><div class="bar" style="width:${n * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div></div>`;
+    const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * 90}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
+    return `<div class="centre" style="${cpos()}"><div class="words ${short ? "short" : made ? "made" : ""}">${bidText(res.qty, res.face)}</div>
+      <div class="slots ${made ? "made" : ""}">${row}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(n, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div>
+      ${made ? `<div class="tick">✓</div>` : ""}</div>`;
   }
   if (!v.bid) return "";
   const b = v.bid, sz = b.qty > 12 ? 24 : 34;
-  return `<div class="centre"><div class="words ${Date.now() - S.ui.bidAt < 350 ? "pop" : ""}">${bidText(b.qty, b.face)}</div>
+  return `<div class="centre" style="${cpos()}"><div class="words ${Date.now() - S.ui.bidAt < 350 ? "pop" : ""}">${bidText(b.qty, b.face)}</div>
     <div class="bidrow">${Array.from({ length: b.qty }, () => die(b.face, sz)).join("")}</div></div>`;
 }
 
+const cpos = () => `left:${L.cx}px;top:${L.centre}px`;
 function bannerHTML(st) {
   const v = V(), res = S.ui.reveal?.res;
   if (v.status === "lobby") return "";
@@ -325,38 +343,40 @@ function meHTML(s, st) {
     const rp = res.players.find((x) => x.id === m.id), lifted = st.lifted.includes(m.id);
     const dice = lifted ? rp.dice.map((d) => (matches(d, res) ? 0 : d)) : rp.dice;
     row = `<div class="mydice">${dice.map((d) => d ? die(d, 68, m.colour, "", d === 1 && !lifted) : `<span class="gap"></span>`).join("")}</div>`;
-    if (!lifted && st.stage !== "call") under = btn("Lift your cup", "lift", "green");
+    if (!lifted && st.stage === "open") under = btn("Lift your cup", "lift", "green");
     if (st.stage === "done" && v.status === "reveal") under = btn("Next round", "next", "orange");
   } else if (v.status === "reveal" && (!st || st.stage === "done")) {
     under = btn("Next round", "next", "orange");
   } else if (v.status === "finished") {
     if (S.mode === "demo" || v.hostId === v.meId) under = btn("Play again", "again", "green");
   } else if (m.diceCount > 0 && v.status === "bidding") {
-    const open = v.turnId === v.meId || S.ui.peeking;
-    row = open ? `<div class="mydice">${m.dice.map((d) => die(d, 68, m.colour, "", d === 1)).join("")}</div>`
-      : `<div class="covered">${cup(m.colour)}<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button></div>`;
+    const dice = `<div class="mydice">${m.dice.map((d) => die(d, 68, m.colour, "", d === 1)).join("")}</div>`;
+    if (v.turnId === v.meId) row = dice;
+    else { row = `<div class="covered ${S.ui.peeking ? "peeking" : ""}" id="mycup">${dice}<div class="bigcup">${cup(m.colour)}</div></div>`;
+      under = `<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button>`; }
   } else if (m.diceCount === 0 && v.status === "bidding") {
     row = `<div class="spect">${v.players.filter((p) => p.diceCount > 0).map((p) => `<span>${p.dice.map((d) => die(d, 20, p.colour)).join("")}</span>`).join("")}</div>`;
   }
-  return `${seatHTML(s, st)}<div class="mezone" style="left:${s.x}px">${row}${under}</div>`;
+  return `${seatHTML(s, st)}<div class="mezone" style="left:${s.x}px;top:${L.mez}px">${row}${under}</div>`;
 }
 
 function dockHTML() {
   const v = V(), m = me(); if (!m || v.status !== "bidding" || m.diceCount === 0) return "";
   const myTurn = v.turnId === v.meId;
-  const dudo = `<button class="dudo" data-act="dudo" ${myTurn && v.bid ? "" : "disabled"}>${S.ui.dudoArm > Date.now() ? "SURE?" : "DUDO!"}</button>`;
+  const dudo = `<button class="dudo" style="left:${L.dudo[0]}px;top:${L.dudo[1]}px" data-act="dudo" ${myTurn && v.bid ? "" : "disabled"}>${S.ui.dudoArm > Date.now() ? "SURE?" : "DUDO!"}</button>`;
   if (!myTurn) return dudo;
   const key = `${v.round}-${v.history.length}`, unknown = v.totalDice - m.dice.length;
   const legal = (q, f) => !E.bidError(v.bid, q, f, v.totalDice);
   const bestFace = (q) => { let best = null; for (let f = 2; f <= 6; f++) if (legal(q, f)) { const h = E.countFace(m.dice, f); if (!best || h > best.h) best = { f, h }; } if (!best && legal(q, 1)) best = { f: 1 }; return best?.f ?? null; };
   const minAny = Math.min(...[1, 2, 3, 4, 5, 6].map((f) => E.minQtyFor(v.bid, f, v.totalDice) ?? 99));
+  let enter = false;
   if (S.ui.selKey !== key || !S.ui.sel) {
-    S.ui.selKey = key; S.ui.dudoArm = 0;
+    S.ui.selKey = key; S.ui.dudoArm = 0; enter = true;
     if (!v.bid) { const f = bestFace(1); let q = 1; for (let k = 1; k <= Math.ceil(v.totalDice / 3); k++) if (E.bidChance(m.dice, unknown, k, f) >= 0.55) q = k; S.ui.sel = { qty: q, face: f }; }
     else { const q = Math.min(...[2, 3, 4, 5, 6].map((f) => E.minQtyFor(v.bid, f, v.totalDice) ?? 99)); S.ui.sel = q < 99 ? { qty: q, face: bestFace(q) } : { qty: E.minQtyFor(v.bid, 1, v.totalDice), face: 1 }; }
   }
   const sel = S.ui.sel, err = !sel.face || E.bidError(v.bid, sel.qty, sel.face, v.totalDice);
-  return `${dudo}<div class="dock" style="--c:${m.colour}">
+  return `${dudo}<div class="dock ${enter ? "enter" : ""}" style="--c:${m.colour};left:${L.dock[0]}px;top:${L.dock[1]}px">
     <div class="qty"><button data-act="q-" aria-label="One fewer" ${sel.qty <= minAny ? "disabled" : ""}>−</button><span>${sel.qty}</span><button data-act="q+" aria-label="One more" ${sel.qty >= v.totalDice ? "disabled" : ""}>+</button></div>
     <div class="faces">${[1, 2, 3, 4, 5, 6].map((f) => `<button class="${sel.face === f ? "sel" : ""}" data-face="${f}" aria-label="${FACE_MANY[f]}" ${legal(sel.qty, f) ? "" : "disabled"}>${die(f, 40, m.colour)}</button>`).join("")}</div>
     <button class="bid" data-act="bid" ${err ? "disabled" : ""}>Bid</button></div>`;
@@ -376,11 +396,13 @@ function panelHTML() {
 function renderGame() {
   const v = V(), st = S.ui.reveal ? revealState() : null;
   const revealSt = st && (v.status === "reveal" || (v.status === "finished" && st.stage !== "done")) ? st : null;
+  pickLayout();
   const seats = seatLayout(), mine = seats.find((s) => s.me);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   const turnSeat = seats.find((s) => !s.me && s.p.id === v.turnId && v.status === "bidding");
-  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${myTurn ? "myturn" : ""}" style="--mc:${me()?.colour || "#888"}">
-    <div class="table"></div>${turnSeat ? `<div class="spot" style="left:${turnSeat.x}px;top:${turnSeat.y}px;--c:${turnSeat.p.colour}"></div>` : ""}
+  pickLayout(); const T = L.table;
+  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${L === LAYOUTS.port ? "port" : ""} ${myTurn ? "myturn" : ""}" style="--mc:${me()?.colour || "#888"};width:${L.W}px;height:${L.H}px">
+    <div class="table" style="left:${T[0]}px;top:${T[1]}px;width:${T[2]}px;height:${T[3]}px"></div>${turnSeat ? `<div class="spot" style="left:${turnSeat.x}px;top:${turnSeat.y}px;--c:${turnSeat.p.colour}"></div>` : ""}
     ${seats.map((s) => cupHTML(s, revealSt)).join("")}${centreHTML(revealSt)}
     ${seats.filter((s) => !s.me).map((s) => seatHTML(s, revealSt) + bubbleHTML(s)).join("")}
     ${mine ? meHTML(mine, revealSt) : ""}${dockHTML()}${bannerHTML(revealSt)}
@@ -391,6 +413,12 @@ function renderGame() {
     ${panelHTML()}
   </div></div>`;
   fitStage();
+  // fly freshly counted dice from where they were sitting into their slot
+  const stage = document.getElementById("stage"), sr = stage.getBoundingClientRect(), k = sr.width / L.W;
+  stage.querySelectorAll(".slotwrap.fly").forEach((el) => {
+    const r = el.getBoundingClientRect(), tx = (r.left + r.width / 2 - sr.left) / k, ty = (r.top + r.height / 2 - sr.top) / k;
+    el.style.setProperty("--dx", `${+el.dataset.fx - tx}px`); el.style.setProperty("--dy", `${+el.dataset.fy - ty}px`); el.classList.add("go");
+  });
 }
 
 // ---------------------------------------------------------------- emotes
@@ -405,13 +433,18 @@ function sendEmote(e) {
 }
 function setPeek(on) {
   if (S.ui.peeking === on) return;
-  S.ui.peeking = on; render();
+  S.ui.peeking = on; document.getElementById("mycup")?.classList.toggle("peeking", on);
   if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "peek", payload: { id: S.v.meId, on } });
 }
 document.addEventListener("pointerdown", (e) => { if (e.target.closest("[data-peek]")) { e.preventDefault(); setPeek(true); } });
 document.addEventListener("pointerup", () => S.ui.peeking && setPeek(false));
 document.addEventListener("pointercancel", () => S.ui.peeking && setPeek(false));
-function remotePeek(id, on) { PEEK[id] = on ? Date.now() + 6000 : 0; render(); if (on) setTimeout(render, 6100); }
+function remotePeek(id, on) {
+  PEEK[id] = on ? Date.now() + 6000 : 0;
+  const el = document.querySelector(`[data-pid="${id}"]`);
+  if (el) { el.classList.toggle("peek", on); if (on && !el.querySelector(".peektag")) { const p = pById(id); el.insertAdjacentHTML("afterbegin", `<span class="peektag" style="--c:${p?.colour}">${EYE} peeking</span>`); } }
+  if (on) setTimeout(() => { if (!peeking(id)) remotePeek(id, false); }, 6100); else el?.querySelector(".peektag")?.remove();
+}
 
 // ---------------------------------------------------------------- actions
 const act = {
@@ -543,7 +576,7 @@ function demoTick() {
   if (g.status !== "bidding") return;
   const bot = g.players.find((p) => p.id === g.turnId); if (!bot?.bot) return;
   const wait = store.get("perudo_fast", false) ? 700 : 10000 + Math.random() * 5000;
-  if (Math.random() < 0.6) setTimeout(() => remotePeek(bot.id, true), 1500 + Math.random() * 4000);
+  if (Math.random() < 0.7) { const t0 = 1500 + Math.random() * 5000; setTimeout(() => remotePeek(bot.id, true), t0); setTimeout(() => remotePeek(bot.id, false), t0 + 1800 + Math.random() * 1500); }
   S.demo.timer = setTimeout(() => {
     if (S.mode !== "demo" || S.demo.game !== g || g.turnId !== bot.id) return;
     const mv = E.botMove({ myDice: bot.dice, totalDice: E.totalDiceOf(g), bid: g.bid, history: g.history, me: bot.id }, bot.bot);

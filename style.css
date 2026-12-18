@@ -324,3 +324,41 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .dock .bid { margin-top: 14px; width: 100%; height: 62px; border-radius: 16px; border: 0; background: #2b8a4f; color: #fff; font: 800 28px "Bricolage Grotesque", Inter, sans-serif; box-shadow: 0 6px 0 #1d6238; }
 .stage .emote { position: absolute; z-index: 40; font-size: 40px; pointer-events: none; transform: translate(-50%, -50%); animation: floatup 2.2s ease-out forwards; }
 @keyframes fadeout { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---- round 2 fixes: steady bid controls without a box, portrait layout, nicer peeking, flying dice ---- */
+.stage .dock { background: none; border: 0; box-shadow: none; padding: 0; width: 420px; animation: none; }
+.stage .dock.enter { animation: dockIn .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .dock .qty button, .stage .dock .faces button { background: rgba(18,13,10,.75); border-color: rgba(255,255,255,.08); }
+.stage .dock .qty span { text-shadow: 0 3px 0 rgba(0,0,0,.3); }
+.stage .dock .faces button.sel { border-color: #ffd23f; background: rgba(255,210,63,.18); }
+@keyframes dockIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+.stage .covered { position: relative; display: block; height: 76px; }
+.stage .covered .mydice .die { opacity: 0; transform: translateY(8px) scale(.7); transition: opacity .2s, transform .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .covered.peeking .mydice .die { opacity: 1; transform: none; }
+.stage .covered.peeking .mydice .die:nth-child(2) { transition-delay: .03s; } .stage .covered.peeking .mydice .die:nth-child(3) { transition-delay: .06s; }
+.stage .covered.peeking .mydice .die:nth-child(4) { transition-delay: .09s; } .stage .covered.peeking .mydice .die:nth-child(5) { transition-delay: .12s; }
+.stage .bigcup { position: absolute; left: 50%; top: -38px; transform: translateX(-50%); transition: transform .45s cubic-bezier(.34,1.56,.64,1); pointer-events: none; }
+.stage .bigcup .cup { width: 120px; height: 136px; transform-origin: 50% 100%; }
+.stage .covered.peeking .bigcup { transform: translate(-50%, -120px) rotate(-14deg); transition-duration: .35s; }
+.stage .peekbtn { margin: 14px auto 0; }
+.stage .cupspot .cup { transition: transform .4s cubic-bezier(.34,1.56,.64,1); transform-origin: 30% 100%; }
+.stage .cupspot.peek .cup { transform: translateY(-14px) rotate(-22deg); }
+.stage .cupspot::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 44px; height: 10px; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.35); z-index: -1; }
+.stage .peektag { animation: pop .25s cubic-bezier(.34,1.56,.64,1); }
+
+.stage .slotwrap { display: inline-flex; }
+.stage .slotdie { animation: none; }
+.stage .slotwrap.fly { opacity: 0; }
+.stage .slotwrap.fly.go { opacity: 1; animation: flyin .65s cubic-bezier(.25,1.1,.4,1) both; animation-delay: var(--dl); z-index: 20; position: relative; }
+@keyframes flyin { 0% { transform: translate(var(--dx), var(--dy)) scale(1.4) rotate(-25deg); } 70% { transform: translate(0, -10px) scale(1.1) rotate(4deg); } 100% { transform: none; } }
+
+.stage.port .dock { width: 560px; }
+.stage.port .dock .faces button { width: 74px; height: 74px; }
+.stage.port .dudo { width: 210px; height: 210px; font-size: 44px; }
+.stage.port .centre .words { font-size: 52px; }
+.stage .slots.made { background: rgba(43,138,79,.35); box-shadow: 0 0 0 3px #3fb36b, 0 0 40px rgba(63,179,107,.5); animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .bar.made div { background: #3fb36b; }
+.stage .centre .words.made { color: #7be0a0; }
+.stage .tick { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; font-size: 30px !important; margin-top: 10px; padding: 0; border-radius: 999px; background: #2b8a4f; color: #fff; font: 800 18px "Bricolage Grotesque", Inter, sans-serif; animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .slot.extra { display: none; }
