@@ -488,3 +488,32 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .pickup.ready .ringmeter .fill { animation: readyPulse .5s ease-in-out infinite alternate; }
 @keyframes readyPulse { from { stroke-width: 6; } to { stroke-width: 11; } }
 .stage .upcup.slamming .letgo, .stage .upcup.slamming .ringmeter { display: none; }
+
+/* ---- first-go guide ---- */
+.stage .guide { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 6; }
+.stage .pickup.held .guide { display: none; }
+.stage .guide .hand { position: absolute; left: -6px; top: -4px; filter: drop-shadow(0 6px 8px rgba(0,0,0,.5)); animation: guideHand 6s ease-in-out infinite; }
+@keyframes guideHand {
+  0% { transform: translate(30px, 60px) scale(1); opacity: 0; }
+  6% { transform: translate(0, 10px) scale(1); opacity: 1; }
+  12% { transform: translate(0, 10px) scale(.82); }
+  30% { transform: translate(-190px, 30px) scale(.82); }
+  55% { transform: translate(190px, 30px) scale(.82); }
+  62% { transform: translate(0, 0) scale(.82); }
+  66% { transform: translate(-30px, 0) scale(.82); } 70% { transform: translate(30px, 0) scale(.82); }
+  74% { transform: translate(-30px, 0) scale(.82); } 78% { transform: translate(30px, 0) scale(.82); }
+  82% { transform: translate(0, 0) scale(.82); }
+  88% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(0, 40px) scale(1); opacity: 0; }
+}
+.stage .guide .steps { position: absolute; left: 0; top: 74px; transform: translateX(-50%); width: 240px; height: 34px; }
+.stage .guide .steps span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); white-space: nowrap; padding: 6px 14px; border-radius: 999px; background: #120d0a; border: 1px solid var(--c); color: #f6ecdc; font: 700 14px Inter, sans-serif; opacity: 0; animation: 6s linear infinite; }
+.stage .guide .steps span:nth-child(1) { animation-name: g1; } .stage .guide .steps span:nth-child(2) { animation-name: g2; }
+.stage .guide .steps span:nth-child(3) { animation-name: g3; } .stage .guide .steps span:nth-child(4) { animation-name: g4; }
+@keyframes g1 { 4%, 14% { opacity: 1; } 0%, 17%, 100% { opacity: 0; } }
+@keyframes g2 { 18%, 56% { opacity: 1; } 0%, 16%, 59%, 100% { opacity: 0; } }
+@keyframes g3 { 61%, 81% { opacity: 1; } 0%, 59%, 84%, 100% { opacity: 0; } }
+@keyframes g4 { 85%, 97% { opacity: 1; } 0%, 83%, 100% { opacity: 0; } }
+/* gentler dice drop */
+@keyframes hopIn { 0% { transform: none; opacity: 1; } 45% { transform: translateY(-18px) rotate(60deg) scale(.85); opacity: 1; } 100% { transform: translateY(-8px) rotate(140deg) scale(.3); opacity: 0; } }
+.stage .pickup .loose span.in { animation: hopIn .3s cubic-bezier(.3,.6,.4,1) forwards !important; }

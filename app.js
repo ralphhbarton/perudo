@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=22";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=22";
+import * as E from "./engine.js?v=24";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=24";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -120,7 +120,6 @@ function setView(v) {
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   if (v.status === "bidding" && v.history.length === 0 && S.ui.rattledRound !== v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || "")) { S.ui.rattledRound = v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || ""); S.ui.roundAt = Date.now(); if (prev) SFX.rattle(); }
-  if (myTurn && S.ui.shakenRound !== v.round && !S.ui.autoShaking) { S.ui.autoShaking = true; setTimeout(() => { S.ui.autoShaking = false; if (S.ui.shakenRound !== S.v?.round && !S.ui.drag && S.v?.turnId === S.v?.meId) autoShake(); }, 8000); }
   if (myTurn && S.ui.turnSeen !== `${v.round}-${v.history.length}`) { S.ui.turnSeen = `${v.round}-${v.history.length}`; if (prev) SFX.turn(); }
   document.title = myTurn ? "● Your turn – Perudo" : "Perudo";
   render();
@@ -402,6 +401,8 @@ function meHTML(s, st) {
       row = `<div class="pickup ${scooped ? "scooped" : ""}" id="mycup" style="--c:${m.colour}">
         <div class="loose">${loose.map((d, i) => `<span class="${S.ui.inCup?.round === v.round && S.ui.inCup.set.includes(i) ? "in done" : ""}" style="--i:${i}">${die(d, 54, m.colour)}</span>`).join("")}</div>
         <div class="upcup" data-cupgrab role="button" tabindex="0" aria-label="Pick up your cup and shake it">
+          ${store.get("perudo_shook", false) ? "" : `<div class="guide" aria-hidden="true"><div class="hand"><svg width="56" height="56" viewBox="0 0 24 24" fill="#fff" stroke="#231a15" stroke-width="1.3" stroke-linejoin="round"><path d="M9 11V4.5a1.5 1.5 0 0 1 3 0V10h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v8.5c0 4-2.5 7.5-6.5 7.5-3 0-4.8-1.4-6.2-3.6L3.6 13a1.5 1.5 0 0 1 2.4-1.8L9 14z"/></svg></div>
+            <div class="steps"><span>Press and hold</span><span>Scoop up your dice</span><span>Shake</span><span>Let go</span></div></div>`}
           <div class="letgo" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg></div>
           <svg class="ringmeter" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="fill" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:100"/></svg>
           <div class="rim">${[0, 1, 2].map((i) => `<span style="--i:${i}">${die(1 + i * 2, 18, m.colour)}</span>`).join("")}</div>${cupUp(m.colour)}</div></div>`;
@@ -504,7 +505,18 @@ document.addEventListener("pointerdown", (e) => {
     moveCup(S.ui.drag, 0, 0, 0);
   }
 });
-function moveCup(D, dx, dy, rot) { D.el.style.transform = `translate(${dx}px, ${dy - 26}px) rotate(${rot}deg)`; }
+function moveCup(D, dx, dy, rot) {
+  D.tgt = { x: dx, y: dy - 26, r: rot }; D.cur = D.cur || { ...D.tgt };
+  if (D.raf) return;
+  const step = () => {
+    if (S.ui.drag !== D) { D.raf = 0; return; }
+    const c = D.cur, t = D.tgt;
+    c.x += (t.x - c.x) * 0.32; c.y += (t.y - c.y) * 0.32; c.r += (t.r - c.r) * 0.22;
+    D.el.style.transform = `translate(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px) rotate(${c.r.toFixed(1)}deg)`;
+    D.raf = requestAnimationFrame(step);
+  };
+  D.raf = requestAnimationFrame(step);
+}
 document.addEventListener("pointermove", (e) => {
   const D = S.ui.drag; if (!D) return;
   const k = (document.getElementById("stage")?.getBoundingClientRect().width || L.W) / L.W;
@@ -515,7 +527,7 @@ document.addEventListener("pointermove", (e) => {
     moveCup(D, dx, dy + 24, D.tilt);
     const spans = D.box.querySelectorAll(".loose span");
     DIE_X.forEach((x, i) => {
-      if (i >= D.n || S.ui.inCup.set.includes(i) || Math.abs(dx - x) > 46) return;
+      if (i >= D.n || S.ui.inCup.set.includes(i) || Math.abs((D.cur?.x ?? dx) - x) > 50) return;
       S.ui.inCup.set.push(i); spans[i]?.classList.add("in"); SFX.clink();
     });
     if (S.ui.inCup.set.length >= D.n) { D.phase = "shake"; D.box.classList.add("scooped"); D.travel = 0; D.dir = 0; SFX.clink(); }
@@ -530,7 +542,7 @@ document.addEventListener("pointermove", (e) => {
     D.dir = dir; D.travel = 0;
   }
   D.travel += Math.abs(vx);
-  moveCup(D, dx * 0.6, dy * 0.6, Math.max(-22, Math.min(22, vx * 1.5)));
+  moveCup(D, dx * 0.6, dy * 0.6, Math.max(-18, Math.min(18, vx * 1.1)));
   D.el.querySelector(".fill").style.strokeDashoffset = 100 - Math.min(100, (100 * D.energy) / NEED);
   D.box.classList.toggle("ready", D.energy >= NEED);
 });
@@ -541,6 +553,7 @@ function endDrag() {
   else { D.el.style.transform = ""; D.box.classList.remove("ready"); D.el.querySelector(".fill").style.strokeDashoffset = 100; }
 }
 function slamDown(el) { // flip the cup mouth-down onto the table
+  store.set("perudo_shook", true);
   el.style.transform = ""; el.classList.add("slamming"); broadcastShake(true);
   setTimeout(() => { SFX.slam(); const st = document.getElementById("stage"); st?.classList.remove("thump"); void st?.offsetWidth; st?.classList.add("thump"); }, 470);
   setTimeout(() => { S.ui.shakenRound = S.v?.round; render(); }, 760);
