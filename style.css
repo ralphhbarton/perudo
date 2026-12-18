@@ -411,3 +411,39 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .shakehint { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 8px 18px; border-radius: 999px; background: var(--c); color: #fff; font: 800 16px Inter, sans-serif; pointer-events: none; }
 .stage .shakehint svg { color: #fff; animation: wiggle .6s ease-in-out infinite alternate; }
 @keyframes wiggle { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+
+/* ---- pick up, shake, slam ---- */
+.stage .pickup { position: relative; height: 96px; display: flex; align-items: center; justify-content: center; gap: 26px; margin-top: -8px; }
+.stage .pickup .loose { display: flex; gap: 8px; }
+.stage .pickup .loose span { display: inline-flex; transform: rotate(calc((var(--i) - 2) * 9deg)); transition: transform .35s cubic-bezier(.5,-.3,.7,1) calc(var(--i) * 90ms), opacity .2s linear calc(var(--i) * 90ms + .25s); filter: drop-shadow(0 6px 6px rgba(0,0,0,.4)); }
+.stage .pickup .loose span:nth-child(3) { margin-left: 120px; }
+.stage .pickup.scooping .loose span, .stage .pickup.scooped .loose span { transform: translate(var(--tx), -40px) scale(.35) rotate(200deg); opacity: 0; }
+.stage .pickup.scooped .loose span { transition: none; }
+.stage .upcup { position: absolute; left: calc(50% - 46px); top: -6px; width: 92px; height: 104px; z-index: 3; cursor: grab; touch-action: none; outline: none; transition: transform .45s cubic-bezier(.34,1.56,.64,1); }
+.stage .upcup .cupup { position: relative; z-index: 2; width: 92px; height: 104px; display: block; filter: drop-shadow(0 12px 10px rgba(0,0,0,.5)); }
+.stage .pickup:not(.held):not(.scooped) .upcup { animation: invite 2.2s ease-in-out infinite; }
+.stage .pickup.scooped:not(.held) .upcup { animation: invite 1.6s ease-in-out infinite; }
+.stage .pickup.held .upcup { cursor: grabbing; transition: none; }
+.stage .ringmeter { position: absolute; left: 50%; top: 50%; width: 140px; height: 140px; transform: translate(-50%, -50%); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.stage .ringmeter circle { fill: none; stroke: rgba(255,255,255,.15); stroke-width: 6; }
+.stage .ringmeter .fill { stroke: var(--c); stroke-dasharray: 100; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dashoffset .15s; }
+.stage .pickup.held .ringmeter { opacity: 1; }
+.stage .pickup.ready .ringmeter .fill { stroke: #ffd23f; filter: drop-shadow(0 0 6px #ffd23f); }
+.stage .pickup.ready .cupup { filter: drop-shadow(0 0 16px #ffd23f) drop-shadow(0 12px 10px rgba(0,0,0,.5)); }
+.stage .rim { position: absolute; left: 50%; top: -2px; z-index: 1; transform: translateX(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity .2s; }
+.stage .pickup.scooping .rim, .stage .pickup.scooped .rim, .stage .pickup.held .rim { opacity: 1; }
+.stage .pickup.bounce .rim span { animation: rimHop .22s ease-out; animation-delay: calc(var(--i) * 30ms); }
+.stage .rim span { display: inline-flex; }
+@keyframes rimHop { 50% { transform: translateY(-16px) rotate(calc(var(--i) * 40deg - 40deg)); } }
+.stage .pickup.auto .upcup { animation: cupShake .2s ease-in-out 5 !important; }
+.stage .upcup.slamming { transition: transform .26s cubic-bezier(.6,0,.9,.4); transform: translate(var(--sx, 0), 18px) rotate(180deg) scale(1.05) !important; }
+.stage .upcup.slamming .ringmeter { opacity: 0; }
+.stage.thump { animation: slam .25s cubic-bezier(.36,.07,.19,.97); }
+.stage .covered.justslammed .bigcup .cup { animation: settle .35s ease-out; }
+@keyframes settle { from { transform: translateY(-10px) scaleY(.94); } to { transform: none; } }
+.stage .bigcup[data-peek] { pointer-events: auto; cursor: pointer; touch-action: none; }
+/* other players: cup turns upright while they shake, then back down */
+.stage .cupspot .cup { transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+.stage .cupspot.upright .cup { transform: rotate(180deg) translateY(10px); }
+.stage .cupspot.upright.rattle .cup { animation: upRattle .22s ease-in-out infinite; }
+@keyframes upRattle { 0%, 100% { transform: rotate(180deg) translate(0, 10px); } 25% { transform: rotate(168deg) translate(-8px, 16px); } 75% { transform: rotate(192deg) translate(8px, 14px); } }
