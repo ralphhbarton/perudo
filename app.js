@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=42";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=42";
+import * as E from "./engine.js?v=43";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=43";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -88,8 +88,8 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
   } catch {}
 }
 let clipsAsked = false;
-const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=42`)); }
+const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start"];
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=43`)); }
 const LOOPS = { ambience: 0.06, music: 0.14 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -175,6 +175,7 @@ const SFX = {
   slam: () => playClip("slam", 0.9) || (beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]), noise(0.07)),
   clink: () => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.45, { rate: 1.1 + Math.random() * 0.2 }) || beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
   ui: () => playClip("chip", 0.3, { rate: 1.5 + Math.random() * 0.2 }) || beep([[1400, 0.025, "triangle"]]),
+  start: () => playClip("start", 0.7),
   ready: () => playClip("ready", 0.8) || beep([[988, 0.08], [1319, 0.14]]),
   made: () => playClip("made", 0.55) || beep([[1319, 0.12, "triangle"]]),
   out: () => playClip("out", 0.8),
@@ -198,7 +199,8 @@ function setView(v) {
   const hk = v.bid ? `${v.round}-${v.bid.qty}-${v.bid.face}-${v.bid.by}` : null;
   if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev) SFX.bid(); setTimeout(render, 4600); }
   const r = v.lastResult, rk = r ? (r.id || `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}`) : null;
-  if (prev && v.status === "bidding" && (prev.status === "finished" || prev.status === "lobby" || v.round < prev.round)) resetRoundUI();
+  const newGame = v.status === "bidding" && (prev ? (prev.status === "finished" || prev.status === "lobby" || v.round < prev.round) : v.round <= 1 && v.history.length === 0);
+  if (newGame) { if (prev) resetRoundUI(); SFX.start(); }
   if ((v.status === "bidding" || !r) && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); clearTimeout(S.ui.liftAllT); }
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   if (prev && S.mode === "online" && (v.status === "lobby" || v.status === "finished") && v.players.length > prev.players.length) SFX.join();
