@@ -430,7 +430,8 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .ringmeter circle { fill: none; stroke: rgba(255,255,255,.15); stroke-width: 6; }
 .stage .ringmeter .fill { stroke: var(--c); stroke-dasharray: 100; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dashoffset .15s; }
 .stage .pickup.held .ringmeter { opacity: 1; }
-.stage .pickup.ready .ringmeter .fill { stroke: #ffd23f; filter: drop-shadow(0 0 6px #ffd23f); }
+.stage .pickup.ready .ringmeter .fill { stroke: #ffd23f; }
+.stage .pickup.ready .ringmeter { filter: drop-shadow(0 0 6px #ffd23f); }
 .stage .pickup.ready .cupup { filter: drop-shadow(0 0 16px #ffd23f) drop-shadow(0 12px 10px rgba(0,0,0,.5)); }
 .stage .rim { position: absolute; left: 50%; top: -2px; z-index: 1; transform: translateX(-50%); display: flex; gap: 2px; opacity: 0; transition: opacity .2s; }
 .stage .pickup.scooping .rim, .stage .pickup.scooped .rim, .stage .pickup.held .rim { opacity: 1; }
@@ -577,3 +578,11 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .banner.red { animation: popX .3s cubic-bezier(.34,1.56,.64,1); }
 .stage .peektag { animation: popX .25s cubic-bezier(.34,1.56,.64,1); }
 .stage .ib.off { opacity: .45; }
+
+/* cups: the drawing now carries its own soft shadow, so drop the old box-ish one */
+.cup { filter: none; }
+.stage .ringmeter, .stage .ringmeter svg, svg.cup, svg.cupup { overflow: visible; }
+.stage .upcup .cupup { filter: none; }
+.stage .pickup.ready .cupup { filter: drop-shadow(0 0 14px #ffd23f); }
+.stage .cupspot::after { display: none; }
+.stage .cupspot .cup { width: 60px; height: 66px; }

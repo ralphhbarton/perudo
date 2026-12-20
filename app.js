@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=45";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=45";
+import * as E from "./engine.js?v=47";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=47";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -58,12 +58,33 @@ function die(v, size = 40, colour = NEUTRAL, cls = "", wild = false) {
   const ink = contrastInk(colour);
   return `<svg class="die ${cls}" width="${size}" height="${size}" viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20" fill="${colour}" stroke="rgba(0,0,0,.25)" stroke-width="3"/>${PIPS[v].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${v === 1 ? 13 : 9.5}" fill="${ink}"/>`).join("")}${wild ? `<rect x="2" y="2" width="96" height="96" rx="22" fill="none" stroke="#ffd23f" stroke-width="7"/>` : ""}</svg>`;
 }
-const cup = (c) => `<svg class="cup" viewBox="0 0 46 52"><path d="M5 48 L11 6 Q23 1 35 6 L41 48 Q23 54 5 48 Z" fill="${c}"/>
-  <path d="M5 48 L11 6 Q23 1 35 6 L41 48 Q23 54 5 48 Z" fill="url(#cupShade)"/>
-  <path d="M8.5 33 Q23 37 37.5 33" stroke="rgba(0,0,0,.28)" stroke-width="4" fill="none"/><path d="M7.5 40 Q23 44 38.5 40" stroke="rgba(255,255,255,.35)" stroke-width="2" fill="none"/>
-  <ellipse cx="23" cy="6" rx="12" ry="3" fill="rgba(0,0,0,.35)"/></svg>`;
-const cupUp = (c) => `<svg class="cupup" viewBox="0 0 46 52" aria-hidden="true"><g transform="rotate(180 23 26)"><path d="M5 48 L11 6 Q23 1 35 6 L41 48 Q23 54 5 48 Z" fill="${c}"/><path d="M5 48 L11 6 Q23 1 35 6 L41 48 Q23 54 5 48 Z" fill="url(#cupShade)"/><path d="M8.5 33 Q23 37 37.5 33" stroke="rgba(0,0,0,.28)" stroke-width="4" fill="none"/></g><ellipse cx="23" cy="4.5" rx="18" ry="4" fill="#120d0a"/><ellipse cx="23" cy="4.5" rx="18" ry="4" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/></svg>`;
-const SVG_DEFS = `<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="cupShade" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs></svg>`;
+// cups drawn as a cone seen from slightly above: lit closed end on top, rim ellipse on the felt, soft contact shadow
+const cup = (c) => `<svg class="cup" viewBox="0 0 60 66" aria-hidden="true">
+  <ellipse cx="30" cy="57" rx="27" ry="7.5" fill="url(#cupShadow)"/>
+  <path d="M6 54 L15.5 13 L44.5 13 L54 54 A24 7 0 0 1 6 54 Z" fill="${c}"/>
+  <path d="M6 54 L15.5 13 L44.5 13 L54 54 A24 7 0 0 1 6 54 Z" fill="url(#cupSide)"/>
+  <path d="M8.1 45 A22.2 6.4 0 0 0 51.9 45" stroke="rgba(0,0,0,.30)" stroke-width="3.2" fill="none"/>
+  <path d="M7.4 48.6 A22.8 6.6 0 0 0 52.6 48.6" stroke="rgba(255,255,255,.30)" stroke-width="1.1" fill="none"/>
+  <path d="M14.1 19.5 A16 5.2 0 0 0 45.9 19.5" stroke="rgba(0,0,0,.22)" stroke-width="2" fill="none"/>
+  <path d="M6 54 A24 7 0 0 0 54 54" stroke="rgba(0,0,0,.35)" stroke-width="1.4" fill="none"/>
+  <ellipse cx="30" cy="13" rx="14.5" ry="4.6" fill="${c}"/>
+  <ellipse cx="30" cy="13" rx="14.5" ry="4.6" fill="url(#cupTop)"/>
+  <ellipse cx="30" cy="13" rx="14.5" ry="4.6" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".8"/></svg>`;
+const cupUp = (c) => `<svg class="cupup" viewBox="0 0 60 66" aria-hidden="true">
+  <ellipse cx="30" cy="58" rx="19" ry="5.5" fill="url(#cupShadow)"/>
+  <path d="M6 13 L15.5 54 A14.5 4.6 0 0 0 44.5 54 L54 13 Z" fill="${c}"/>
+  <path d="M6 13 L15.5 54 A14.5 4.6 0 0 0 44.5 54 L54 13 Z" fill="url(#cupSide)"/>
+  <path d="M8 22 A22.3 6.5 0 0 0 52 22" stroke="rgba(0,0,0,.30)" stroke-width="3.2" fill="none"/>
+  <path d="M8.9 25.6 A21.7 6.3 0 0 0 51.1 25.6" stroke="rgba(255,255,255,.28)" stroke-width="1.1" fill="none"/>
+  <ellipse cx="30" cy="13" rx="24" ry="7" fill="${c}"/>
+  <ellipse cx="30" cy="13.6" rx="21.6" ry="5.8" fill="url(#cupInside)"/>
+  <ellipse cx="30" cy="13" rx="24" ry="7" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/></svg>`;
+const SVG_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="cupSide" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".18" stop-color="#fff" stop-opacity=".30"/><stop offset=".34" stop-color="#fff" stop-opacity=".06"/><stop offset=".7" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="cupTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></linearGradient>
+  <radialGradient id="cupInside" cx=".5" cy=".7" r=".7"><stop offset="0" stop-color="#050302"/><stop offset=".75" stop-color="#1a120d"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></radialGradient>
+  <radialGradient id="cupShadow"><stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".6" stop-color="#000" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs></svg>`;
 const faceHTML = (p, mood = "", cls = "") => `<div class="face ${cls}" style="--c:${p.colour}">${animalSVG(p.animal, mood)}</div>`;
 
 // ---------------------------------------------------------------- sound (quiet, mutable)
@@ -89,7 +110,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=45`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=47`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
