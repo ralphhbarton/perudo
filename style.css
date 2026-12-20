@@ -622,3 +622,29 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage.port.podiumview .centre { top: 560px !important; }
 .stage .slots.short { box-shadow: 0 0 0 3px rgba(229,56,59,.7), 0 0 30px rgba(229,56,59,.35); background: rgba(60,12,12,.45); }
 .stage .slot.miss { border-color: #ff6b5e; background: rgba(229,56,59,.25); }
+/* slam in two halves: up and over, then (as the mouth-down cup) down onto the felt */
+.stage .upcup.slamming.slamA { transition: none; animation: slamA .3s cubic-bezier(.4,0,.6,1) forwards !important; }
+.stage .upcup.slamming.slamB { transition: none; animation: slamB .42s cubic-bezier(.3,0,.2,1) forwards !important; }
+@keyframes slamA { 0% { transform: none; } 100% { transform: translateY(-70px) rotate(95deg); } }
+@keyframes slamB { 0% { transform: translateY(-70px) rotate(-85deg); } 42% { transform: translateY(4px) rotate(0deg) scale(1.05, .86); } 70% { transform: translateY(-6px) scale(.98, 1.04); } 100% { transform: translateY(-3px); } }
+
+/* dice tumbling round inside the cup's mouth, dipping out of sight under the near rim */
+.stage .rim { left: 50%; top: 27px; width: 66px; height: 41px; transform: translate(-50%, -50%); display: block; gap: 0; clip-path: ellipse(50% 50% at 50% 50%); }
+.stage .rim span { position: absolute; left: 50%; top: 50%; margin: -9px 0 0 -9px; animation: rimTumble .9s linear infinite !important; }
+.stage .rim span:nth-child(2) { animation-delay: -.3s !important; }
+.stage .rim span:nth-child(3) { animation-delay: -.6s !important; }
+.stage .pickup.held .rim span { animation-duration: .45s !important; }
+@keyframes rimTumble {
+  0%    { transform: translate(14px, -2px) rotate(0deg);   opacity: .9; }
+  12.5% { transform: translate(10px, 4px) rotate(45deg);   opacity: .55; }
+  25%   { transform: translate(0, 7px) rotate(90deg);      opacity: .25; }
+  37.5% { transform: translate(-10px, 4px) rotate(135deg); opacity: .55; }
+  50%   { transform: translate(-14px, -2px) rotate(180deg); opacity: .9; }
+  62.5% { transform: translate(-10px, -7px) rotate(225deg); opacity: 1; }
+  75%   { transform: translate(0, -9px) rotate(270deg);    opacity: 1; }
+  87.5% { transform: translate(10px, -7px) rotate(315deg); opacity: 1; }
+  100%  { transform: translate(14px, -2px) rotate(360deg); opacity: .9; }
+}
+/* dice left on the felt after a reveal: no dark box round them, just a soft shadow like real dice */
+.stage .pile { background: none; padding: 0; gap: 5px; }
+.stage .pile .die { filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); overflow: visible; }

@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=61";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=61";
+import * as E from "./engine.js?v=63";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=63";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=61`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=63`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -624,7 +624,7 @@ function meHTML(s, st) {
             <div class="steps"><span>Press and hold</span><span>Scoop up your dice</span><span>Shake</span><span>Let go</span></div></div>`}
           <div class="letgo" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 12l7 7 7-7"/></svg></div>
           <svg class="ringmeter" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle class="fill" cx="60" cy="60" r="54" pathLength="100" style="stroke-dashoffset:100"/></svg>
-          <div class="rim">${[0, 1, 2].map((i) => `<span style="--i:${i}">${die(1 + i * 2, 18, m.colour)}</span>`).join("")}</div>${cupUp(m.colour)}</div></div>`;
+          <div class="rim">${Array.from({ length: Math.min(3, m.dice.length) }, (_, i) => i).map((i) => `<span style="--i:${i}">${die(1 + i * 2, 18, m.colour)}</span>`).join("")}</div>${cupUp(m.colour)}</div></div>`;
     }
   } else if (m.diceCount === 0 && v.status === "bidding") {
     row = `<div class="spect">${v.players.filter((p) => p.diceCount > 0).map((p) => `<span>${p.dice.map((d) => die(d, 20, p.colour)).join("")}</span>`).join("")}</div>`;
@@ -777,7 +777,12 @@ function endDrag() {
 }
 function slamDown(el) { // flip the cup mouth-down onto the table
   store.set("perudo_shook", true);
-  el.style.transform = ""; el.classList.add("slamming"); broadcastShake(true);
+  el.style.transform = ""; el.classList.add("slamming", "slamA"); broadcastShake(true);
+  // halfway over, when it's side-on, swap the open cup for the mouth-down one so it lands in the same perspective it's lifted in
+  setTimeout(() => {
+    const sv = el.querySelector("svg.cupup"), m = me(); if (sv && m) sv.outerHTML = cupMine(m.colour).replace('class="cup mine"', 'class="cupup"');
+    el.classList.remove("slamA"); void el.offsetWidth; el.classList.add("slamB");
+  }, 300);
   setTimeout(() => { SFX.slam(); const st = document.getElementById("stage"); st?.classList.remove("thump"); void st?.offsetWidth; st?.classList.add("thump"); }, 470);
   setTimeout(() => { S.ui.shakenRound = S.v?.round; render(); }, 760);
 }
