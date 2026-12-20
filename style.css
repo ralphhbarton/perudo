@@ -520,3 +520,42 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 /* bid number sits centred between − and + */
 .stage .dock .qty { display: grid; grid-template-columns: 56px 110px 56px; justify-content: center; align-items: center; gap: 12px; }
 .stage .dock .qty span { min-width: 0; text-align: center; display: block; }
+
+/* ================= main menu on the table ================= */
+.stage.menu .ghostseat { position: absolute; width: 90px; height: 90px; transform: translate(-50%, -50%); border-radius: 50%; border: 3px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.18); animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .hero-me { position: absolute; transform: translate(-50%, 0); width: 560px; text-align: center; z-index: 8; }
+.stage .hero-me .ring.big { width: 190px; height: 190px; margin: 0 auto; border-radius: 50%; padding: 7px; box-sizing: border-box; background: var(--c);
+  box-shadow: 0 0 0 4px #120d0a, 0 0 0 14px color-mix(in srgb, var(--c) 30%, transparent), 0 20px 50px rgba(0,0,0,.55); transition: background .2s; }
+.stage .hero-me .ring.big .face { width: 100%; height: 100%; box-shadow: inset 0 0 0 3px #120d0a; }
+.stage .hero-me .arrow { position: absolute; top: 70px; width: 56px; height: 56px; border-radius: 50%; padding: 0; font: 800 34px Inter, sans-serif; line-height: 1; background: rgba(18,13,10,.75); border: 2px solid rgba(255,255,255,.15); }
+.stage .hero-me .arrow.left { left: 70px; } .stage .hero-me .arrow.right { right: 70px; }
+.stage .hero-me .plate { margin: -18px auto 0; min-width: 0; width: 240px; padding: 6px 10px; border-color: var(--c); position: relative; }
+.stage .hero-me .plate input { width: 100%; background: transparent; border: 0; padding: 4px; text-align: center; color: #f6ecdc; font: 700 20px Inter, sans-serif; }
+.stage .hero-me .plate input:focus { outline: none; }
+.stage .hero-me .plate input::placeholder { color: #7d6d5a; }
+.stage .hero-me .kit { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin-top: 18px; }
+.stage .hero-me .kit .cup { width: 46px; height: 52px; margin-right: 6px; }
+.stage .hero-me .kit .die { filter: drop-shadow(0 4px 4px rgba(0,0,0,.4)); }
+.stage .hero-me .swatches { justify-content: center; margin-top: 18px; gap: 10px; }
+.stage .hero-me .swatch { width: 38px; height: 38px; }
+.stage .homebtns { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; z-index: 9; }
+.stage.port .homebtns { bottom: 90px; flex-wrap: wrap; justify-content: center; width: 820px; }
+.stage .hbtn { height: 72px; padding: 0 34px; border-radius: 20px; border: 0; color: #fff; font: 800 26px "Bricolage Grotesque", Inter, sans-serif; white-space: nowrap; }
+.stage .hbtn.orange { background: #e4572e; box-shadow: 0 7px 0 #9c3216, 0 18px 30px rgba(0,0,0,.45); }
+.stage .hbtn.gold { background: #f3b23a; color: #24180c; box-shadow: 0 7px 0 #a8731a, 0 18px 30px rgba(0,0,0,.45); }
+.stage .hbtn.green { background: #2b8a4f; box-shadow: 0 7px 0 #1d6238, 0 18px 30px rgba(0,0,0,.45); }
+.stage .hbtn:active { transform: translateY(4px); }
+.stage .practise { display: flex; align-items: center; gap: 10px; }
+.stage .practise .mini { display: flex; align-items: center; gap: 6px; background: rgba(18,13,10,.8); border: 1px solid #43352a; border-radius: 14px; padding: 6px; }
+.stage .practise .mini button { width: 40px; height: 40px; padding: 0; border-radius: 10px; font-size: 22px; }
+.stage .practise .mini span { min-width: 28px; text-align: center; font: 800 24px "Bricolage Grotesque", Inter, sans-serif; }
+.stage .codebox { width: 300px; height: 72px; border-radius: 20px; border: 2px solid #f3b23a; background: #120d0a; color: #f6ecdc; text-align: center;
+  font: 800 40px "Bricolage Grotesque", Inter, sans-serif; letter-spacing: .45em; padding-left: .45em; text-transform: uppercase; }
+.stage .codebox:focus { outline: none; box-shadow: 0 0 0 6px rgba(243,178,58,.25); }
+.stage .ib.big { width: 56px; height: 56px; font-size: 20px; }
+.stage .roomchip { font: 800 26px "Bricolage Grotesque", Inter, sans-serif; letter-spacing: .1em; color: #f3b23a; padding: 0 10px; }
+.stage .panelpop.rules { width: 420px; }
+.stage .panelpop.rules ul { margin: 8px 0 0; padding-left: 18px; color: #d8c9b4; font-size: 14px; line-height: 1.45; }
+.stage .panelpop.rules li + li { margin-top: 6px; }
+.stage .hero-me .kit .cup { margin: 0 6px 0 0; display: inline-block; }
+.stage.port .homebtns { bottom: 330px; }

@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=25";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=25";
+import * as E from "./engine.js?v=28";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=28";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -198,7 +198,7 @@ function fitStage() {
   const k = Math.min(window.innerWidth / L.W, (window.innerHeight - 4) / L.H);
   st.style.transform = `scale(${k})`; st.parentElement.style.height = L.H * k + "px"; st.parentElement.style.width = L.W * k + "px";
 }
-window.addEventListener("resize", () => { const was = L; pickLayout(); if (was !== L && S.ui.view === "game") render(); else fitStage(); });
+window.addEventListener("resize", () => { const was = L; pickLayout(); if (was !== L && S.ui.view !== null) { S.ui.view = S.ui.view === "join" ? null : S.ui.view; render(); } else fitStage(); });
 
 // ---------------------------------------------------------------- render
 function render() {
@@ -244,32 +244,52 @@ function pickerHTML(compact = false) {
       <div class="swatches">${COLOURS.map((c) => `<button class="swatch ${L.colour === c.id ? "sel" : ""}" data-colour="${c.id}" title="${c.name}" style="background:${c.id}"></button>`).join("")}</div></div>`;
 }
 
-function renderHome() {
-  app.innerHTML = `${SVG_DEFS}<div class="home">
-    <div class="hero"><h1>Perudo</h1><p class="muted">The bluffing dice game, for playing on a Teams call.</p></div>
-    <div class="card picker">${pickerHTML()}</div>
-    <div class="cards">
-      <div class="card stack"><h2>Join a game</h2>
-        <div><label>Room code</label><input type="text" id="code" class="code-input" maxlength="4" placeholder="ABCD" value="${esc(S.code ?? "")}"></div>
-        <button class="primary big" data-act="join" style="width:100%">Join</button></div>
-      <div class="card stack"><h2>Host a game</h2>
-        <p class="muted" style="margin:0">Create a room, then paste the invite link in the Teams chat. Nobody needs an account.</p>
-        <button class="gold big" data-act="create" style="width:100%">Create room</button></div>
-      <div class="card stack"><h2>Practise with AI</h2>
-        <p class="muted" style="margin:0">Play against computer animals to try it out.</p>
-        <div class="row" style="justify-content:space-between"><span>Opponents</span>
-          <span class="stepper"><button data-act="bots-">−</button><span class="n">${S.demo.bots}</span><button data-act="bots+">+</button></span></div>
-        <button class="go big" data-act="demo" style="width:100%">Start practice game</button></div>
-    </div><div style="margin-top:16px">${rulesBlock()}</div></div>`;
+function homeStage(joinRoom) {
+  pickLayout();
+  const T = L.table, port = L === LAYOUTS.port, Lk = S.look, me0 = { animal: Lk.animal, colour: Lk.colour };
+  const cx = L.cx, cy = port ? 470 : 300;
+  // empty seats round the table for practice opponents
+  const n = S.demo.bots, seats = Array.from({ length: n }, (_, kk) => {
+    const deg = n <= 1 ? 270 : L.ang[0] + (kk * L.ang[1]) / (n - 1), a = (deg * Math.PI) / 180;
+    return `<div class="ghostseat" style="left:${L.cx + L.sr[0] * Math.cos(a)}px;top:${L.cy + L.sr[1] * Math.sin(a)}px"></div>`;
+  }).join("");
+  const buttons = joinRoom
+    ? `<div class="homebtns"><span class="roomchip">Room ${esc(S.code)}</span><button class="hbtn green" data-act="join-room">Take a seat</button></div>`
+    : S.ui.joining
+      ? `<div class="homebtns"><input id="code" class="codebox" maxlength="4" autocomplete="off" spellcheck="false" aria-label="Room code" placeholder="····" value="${esc(S.ui.codeDraft || "")}">
+          <button class="hbtn gold" data-act="join">Join</button><button class="ib big" data-act="join-close" aria-label="Back">✕</button></div>`
+      : `<div class="homebtns"><button class="hbtn orange" data-act="create">Host game</button><button class="hbtn gold" data-act="join-open">Join game</button>
+          <div class="practise"><button class="hbtn green" data-act="demo">Practise</button>
+            <div class="mini"><button data-act="bots-" aria-label="Fewer opponents">−</button><span>${n}</span><button data-act="bots+" aria-label="More opponents">+</button></div></div></div>`;
+  const rules = S.ui.panel === "rules" ? `<div class="panelpop rules"><b>How to play</b><ul>
+      <li>Shake your five dice under your cup and keep them secret.</li>
+      <li>Take turns to bid how many of one face are on the whole table, e.g. "five fours". Ones are wild.</li>
+      <li>Beat the last bid with more dice, or the same number of a higher face. Switching to ones halves the number; coming off ones doubles it plus one.</li>
+      <li>Think it's a bluff? Call Dudo. Cups come up and the dice are counted. Wrong side loses a die.</li>
+      <li>Lose all five and you're out. Last one standing wins.</li></ul></div>` : "";
+  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage menu ${port ? "port" : ""}" style="width:${L.W}px;height:${L.H}px;--mc:${Lk.colour}">
+    <div class="table" style="left:${T[0]}px;top:${T[1]}px;width:${T[2]}px;height:${T[3]}px"></div>
+    ${joinRoom ? "" : seats}
+    <div class="brand"><span class="band"></span>Perudo</div>
+    <div class="tools"><button class="ib" data-act="rules" aria-label="How to play">?</button></div>${rules}
+    <div class="hero-me" style="left:${cx}px;top:${cy}px;--c:${Lk.colour}">
+      <button class="arrow left" data-act="ani-prev" aria-label="Previous animal">‹</button>
+      <div class="ring big">${faceHTML(me0, "happy")}</div>
+      <button class="arrow right" data-act="ani-next" aria-label="Next animal">›</button>
+      <div class="plate"><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Your name" aria-label="Your name" autocomplete="off"></div>
+      <div class="kit">${cup(Lk.colour)}${[6, 3, 1].map((d) => die(d, 34, Lk.colour, "", d === 1)).join("")}</div>
+      <div class="swatches">${COLOURS.map((c) => `<button class="swatch ${Lk.colour === c.id ? "sel" : ""}" data-colour="${c.id}" aria-label="${c.name}" style="background:${c.id}"></button>`).join("")}</div>
+    </div>
+    ${buttons}
+  </div></div>`;
+  fitStage();
+  top.style.display = "none";
   $("#nm").oninput = (e) => { S.name = e.target.value; store.set("perudo_name2", S.name.trim()); };
+  const code = $("#code");
+  if (code) { code.focus(); code.oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ""); S.ui.codeDraft = e.target.value; if (e.target.value.length === 4) document.querySelector('[data-act="join"]')?.click(); }; }
 }
-
-function renderJoin() {
-  app.innerHTML = `${SVG_DEFS}<div class="home"><div class="card stack" style="max-width:780px;margin:20px auto">
-    <h2>Join room ${S.code}</h2><div class="picker" style="margin:0">${pickerHTML(true)}</div>
-    <button class="primary big" data-act="join-room" style="width:100%">Take a seat</button></div></div>`;
-  $("#nm").oninput = (e) => { S.name = e.target.value; store.set("perudo_name2", S.name.trim()); };
-}
+function renderHome() { homeStage(false); }
+function renderJoin() { homeStage(true); }
 
 // ---- table pieces (mirrors the approved mockups)
 const PEEK = {}; // id -> until timestamp
@@ -336,8 +356,9 @@ function centreHTML(st) {
     const slots = [];
     const R = S.ui.reveal; R.liftedAt = R.liftedAt || {};
     const seatsNow = seatLayout();
-    for (const id of order) if (st.lifted.includes(id)) {
-      if (!R.liftedAt[id]) R.liftedAt[id] = Date.now();
+    st.lifted.forEach((id, i) => { if (!R.liftedAt[id]) R.liftedAt[id] = Date.now() + i * 0.001; });
+    const byLift = [...st.lifted].sort((a, b) => R.liftedAt[a] - R.liftedAt[b]);
+    for (const id of byLift) {
       const p = res.players.find((x) => x.id === id), sp = seatsNow.find((x) => x.p.id === id);
       const from = sp ? (sp.me ? [L.me[0], L.mez + 34] : [sp.cx, sp.cy]) : [L.cx, L.cy];
       const fresh = Date.now() - R.liftedAt[id] < 250; let k = 0;
@@ -381,8 +402,8 @@ function meHTML(s, st) {
     const rp = res.players.find((x) => x.id === m.id), lifted = st.lifted.includes(m.id);
     const dice = lifted ? rp.dice.map((d) => (matches(d, res) ? 0 : d)) : rp.dice;
     row = `<div class="mydice">${dice.map((d) => d ? die(d, 68, m.colour, "", d === 1 && !lifted) : `<span class="gap"></span>`).join("")}</div>`;
-    if (!lifted && st.stage === "open") under = btn("Lift your cup", "lift", "green");
-    else if (st.stage === "open" && S.mode === "online" && v.hostId === v.meId && st.t > 8000) under = btn("Lift all cups", "liftall", "green");
+    if (!lifted && st.stage === "open") under = btn("Reveal your dice", "lift", "green");
+    else if (st.stage === "open" && S.mode === "online" && v.hostId === v.meId && st.t > 8000) under = btn("Reveal all dice", "liftall", "green");
     if (st.stage === "done" && v.status === "reveal") under = btn("Next round", "next", "orange");
   } else if (v.status === "reveal" && (!st || st.stage === "done")) {
     under = btn("Next round", "next", "orange");
@@ -620,6 +641,10 @@ document.addEventListener("click", async (ev) => {
       if (S.ui.dudoArm > Date.now()) { S.ui.dudoArm = 0; return act.dudo(); }
       S.ui.dudoArm = Date.now() + 3000; render(); return;
     case "lift": return act.lift();
+    case "ani-prev": case "ani-next": { const i = ANIMAL_IDS.indexOf(S.look.animal), d = a === "ani-next" ? 1 : -1; S.look.animal = ANIMAL_IDS[(i + d + ANIMAL_IDS.length) % ANIMAL_IDS.length]; store.set("perudo_look", S.look); S.ui.view = null; return render(); }
+    case "join-open": S.ui.joining = true; return render();
+    case "join-close": S.ui.joining = false; return render();
+    case "rules": S.ui.panel = S.ui.panel === "rules" ? null : "rules"; return render();
     case "panel-log": S.ui.panel = S.ui.panel === "log" ? null : "log"; return render();
     case "panel-emo": S.ui.panel = S.ui.panel === "emo" ? null : "emo"; return render();
     case "liftall": return act.liftAll();
@@ -642,7 +667,7 @@ document.addEventListener("click", async (ev) => {
     }
     case "join": {
       if (!needName()) return;
-      const c = $("#code").value.trim().toUpperCase(); if (c.length !== 4) return toast("Room codes are 4 letters");
+      const c = ($("#code")?.value || "").trim().toUpperCase(); if (c.length !== 4) return toast("Room codes are 4 letters");
       const { error } = await sb.rpc("join_room", { p_code: c, p_client: S.client, p_name: S.name.trim() });
       if (error) return toast(error.message);
       await sb.rpc("set_look", { p_code: c, p_client: S.client, p_animal: S.look.animal, p_colour: S.look.colour });
