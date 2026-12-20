@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=66";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=66";
+import * as E from "./engine.js?v=67";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=67";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=66`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=67`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -506,6 +506,12 @@ function bubbleHTML(s) {
   const y = s.top ? s.y + 92 : s.y - 104;
   return `<div class="bubble ${age < 400 ? "fresh" : ""}" style="left:${Math.min(L.W - 130, Math.max(130, s.x))}px;top:${y}px;--c:${p.colour}">${bidText(v.bid.qty, v.bid.face)} ${die(v.bid.face, 22)}</div>`;
 }
+// where die j of n sits when a player's dice fan out: an arc round their character, opening towards the middle of the table
+function fanSpot(sp, j, n) {
+  const a0 = Math.atan2(sp.cy - sp.y, sp.cx - sp.x), step = n > 1 ? Math.min(0.52, 2.4 / (n - 1)) : 0;
+  const a = a0 + (j - (n - 1) / 2) * step, r = 86 + 34 * Math.max(0, Math.sin(a)); // a little further out below, clear of the name plate
+  return [sp.x + r * Math.cos(a), sp.y + r * Math.sin(a)];
+}
 function cupHTML(s, st) {
   const v = V(), p = s.p, res = S.ui.reveal?.res;
   if (s.me || v.status === "lobby") return "";
@@ -516,9 +522,10 @@ function cupHTML(s, st) {
       const L0 = S.ui.reveal?.liftedAt?.[p.id] || Date.now(), now = Date.now(), n = rp.dice.length; let k = 0;
       const fan = rp.dice.map((d, j) => {
         const m = matches(d, res), pk = m ? L0 + FAN_HOLD + (k++) * T_GAP - now : 0, r = ((j - (n - 1) / 2) * 7).toFixed(0);
-        return `<span class="fd ${m ? "pick" : ""}" style="--fa:${250 + j * 45 - (now - L0)}ms;--pk:${pk}ms;--r:${r}deg">${die(d, 30, p.colour)}</span>`;
+        const [fx, fy] = fanSpot(s, j, n);
+        return `<span class="fd ${m ? "pick" : ""}" style="left:${fx}px;top:${fy}px;--fa:${250 + j * 45 - (now - L0)}ms;--pk:${pk}ms;--r:${r}deg">${die(d, 30, p.colour)}</span>`;
       }).join("");
-      return `<div class="pile fan" style="${pos}">${fan}</div>`;
+      return `<div class="fanwrap">${fan}</div>`;
     }
     return `<div class="cupspot ${st.stage === "open" ? "wobble" : ""}" style="${pos}">${cup(p.colour)}</div>`;
   }
@@ -564,7 +571,7 @@ function centreHTML(st) {
       p.dice.forEach((d, j) => {
         if (!matches(d, res)) return;
         const startAt = R.liftedAt[id] + FAN_HOLD + k * T_GAP;
-        slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from: [base[0] + (j - (n - 1) / 2) * step, base[1]], fresh: now < startAt + FLY_DUR, dl: startAt - now, k: k++ });
+        slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from: sp && !sp.me ? fanSpot(sp, j, n) : [base[0] + (j - (n - 1) / 2) * step, base[1]], fresh: now < startAt + FLY_DUR, dl: startAt - now, k: k++ });
       });
     }
     const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
