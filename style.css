@@ -350,7 +350,7 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .slotwrap { display: inline-flex; }
 .stage .slotdie { animation: none; }
 .stage .slotwrap.fly { opacity: 0; }
-.stage .slotwrap.fly.go { opacity: 1; animation: flyin .65s cubic-bezier(.25,1.1,.4,1) both; animation-delay: var(--dl); z-index: 20; position: relative; }
+.stage .slotwrap.fly.launch { opacity: 1; animation: flyin .65s cubic-bezier(.25,1.1,.4,1) both; animation-delay: var(--dl); z-index: 20; position: relative; }
 @keyframes flyin { 0% { transform: translate(var(--dx), var(--dy)) scale(1.4) rotate(-25deg); } 70% { transform: translate(0, -10px) scale(1.1) rotate(4deg); } 100% { transform: none; } }
 
 .stage.port .dock { width: 560px; }
@@ -396,7 +396,7 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .shakebtn svg { color: #fff; }
 @keyframes nudge { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-4deg) scale(1.05); } 86% { transform: rotate(4deg) scale(1.05); } }
 .stage .cupspot.rattle .cup { animation: cupShake .26s ease-in-out 5; }
-.stage .slotwrap.fly.go { animation-duration: 1.1s; }
+.stage .slotwrap.fly.launch { animation-duration: 1.1s; }
 .stage .bubble { animation-duration: 4.5s; }
 .stage .bubble.fresh { animation: bubblePop .45s cubic-bezier(.34,1.56,.64,1), fadeout 4.5s forwards; }
 .stage .cupspot .cup { transition-duration: .6s; }
@@ -587,7 +587,7 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .cupspot::after { display: none; }
 .stage .cupspot .cup { width: 60px; height: 66px; }
 /* slower, easier-to-follow reveal */
-.stage .slotwrap.fly.go { animation-duration: 1s; }
+.stage .slotwrap.fly.launch { animation-duration: 1s; }
 .stage .cupspot .cup { transition-duration: .85s; }
 .stage .winpop { animation: winIn .7s cubic-bezier(.34,1.56,.64,1) both, fadeout 4.2s forwards; }
 /* end-of-game podium */
@@ -678,3 +678,4 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .fanwrap { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 6; }
 .stage .fanwrap .fd { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; }
 .stage.crowd .fanwrap .fd .die { width: 24px; height: 24px; }
+.stage .fanwrap .fd.mine { width: 40px; height: 40px; margin: -20px 0 0 -20px; }

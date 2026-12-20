@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=68";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=68";
+import * as E from "./engine.js?v=71";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=71";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -41,7 +41,7 @@ const S = {
 
 const app = document.getElementById("app"), top = document.getElementById("top");
 // stay up to date: if a newer version has been published, reload on the menu, or say so in a game
-const VERSION = 68;
+const VERSION = 71;
 async function checkVersion() {
   try {
     const r = await fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) return;
@@ -138,7 +138,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=68`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=71`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -375,7 +375,7 @@ function seatLayout() {
   const n = sorted.length, others = n - 1;
   return sorted.map((p, i) => {
     const k = (i - start + n) % n;
-    if (k === 0 && p.id === v.meId) return { p, me: true, x: L.me[0], y: L.me[1] };
+    if (k === 0 && p.id === v.meId) return { p, me: true, x: L.me[0], y: L.me[1], cx: L.cx, cy: L.cy };
     const kk = p.id === v.meId ? k : (v.players.some((q) => q.id === v.meId) ? k - 1 : k);
     const deg = seatAngles(others)[kk];
     const a = (deg * Math.PI) / 180, c = Math.cos(a), si = Math.sin(a);
@@ -519,12 +519,13 @@ function bubbleHTML(s) {
 // where die j of n sits when a player's dice fan out: an arc round their character, opening towards the middle of the table
 function fanSpot(sp, j, n) {
   const a0 = Math.atan2(sp.cy - sp.y, sp.cx - sp.x), step = n > 1 ? Math.min(0.52, 2.4 / (n - 1)) : 0;
-  const a = a0 + (j - (n - 1) / 2) * step, r = 86 + 34 * Math.max(0, Math.sin(a)); // a little further out below, clear of the name plate
+  const a = a0 + (j - (n - 1) / 2) * step, r = (sp.me ? 116 : 86) + 34 * Math.max(0, Math.sin(a)); // a little further out below, clear of the name plate
   return [sp.x + r * Math.cos(a), sp.y + r * Math.sin(a)];
 }
 function cupHTML(s, st) {
   const v = V(), p = s.p, res = S.ui.reveal?.res;
-  if (s.me || v.status === "lobby") return "";
+  if (v.status === "lobby") return "";
+  if (s.me && !(st && res && st.lifted.includes(p.id))) return "";
   const pos = `left:${s.cx}px;top:${s.cy}px`;
   if (st && res) {
     const rp = res.players.find((x) => x.id === p.id); if (!rp) return "";
@@ -533,7 +534,7 @@ function cupHTML(s, st) {
       const fan = rp.dice.map((d, j) => {
         const m = matches(d, res), pk = m ? L0 + FAN_HOLD + (k++) * T_GAP - now : 0, r = ((j - (n - 1) / 2) * 7).toFixed(0);
         const [fx, fy] = fanSpot(s, j, n);
-        return `<span class="fd ${m ? "pick" : ""}" style="left:${fx}px;top:${fy}px;--fa:${250 + j * 45 - (now - L0)}ms;--pk:${pk}ms;--r:${r}deg">${die(d, 30, p.colour)}</span>`;
+        return `<span class="fd ${m ? "pick" : ""} ${s.me ? "mine" : ""}" style="left:${fx}px;top:${fy}px;--fa:${250 + j * 45 - (now - L0)}ms;--pk:${pk}ms;--r:${r}deg">${die(d, s.me ? 40 : 30, p.colour)}</span>`;
       }).join("");
       return `<div class="fanwrap">${fan}</div>`;
     }
@@ -581,7 +582,7 @@ function centreHTML(st) {
       p.dice.forEach((d, j) => {
         if (!matches(d, res)) return;
         const startAt = R.liftedAt[id] + FAN_HOLD + k * T_GAP;
-        slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from: sp && !sp.me ? fanSpot(sp, j, n) : [base[0] + (j - (n - 1) / 2) * step, base[1]], fresh: now < startAt + FLY_DUR, dl: startAt - now, k: k++ });
+        slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from: sp ? fanSpot(sp, j, n) : [base[0] + (j - (n - 1) / 2) * step, base[1]], fresh: now < startAt + FLY_DUR, dl: startAt - now, k: k++ });
       });
     }
     const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
@@ -625,7 +626,8 @@ function meHTML(s, st) {
   else if (st && res && res.players.some((x) => x.id === m.id)) {
     const rp = res.players.find((x) => x.id === m.id), lifted = st.lifted.includes(m.id);
     const L0 = S.ui.reveal?.liftedAt?.[m.id] || Date.now(), now = Date.now(); let k = 0;
-    row = `<div class="mydice">${rp.dice.map((d) => {
+    if (lifted) row = `<div class="mydice"></div>`;
+    else row = `<div class="mydice">${rp.dice.map((d) => {
       const pick = lifted && matches(d, res), pk = pick ? L0 + FAN_HOLD + (k++) * T_GAP - now : 0;
       return `<span class="fd own ${pick ? "pick" : ""}" style="--pk:${pk}ms">${die(d, 68, m.colour, "", d === 1 && !lifted)}</span>`;
     }).join("")}</div>`;
@@ -718,7 +720,7 @@ function renderGame() {
   const stage = document.getElementById("stage"), sr = stage.getBoundingClientRect(), k = sr.width / L.W;
   stage.querySelectorAll(".slotwrap.fly").forEach((el) => {
     const r = el.getBoundingClientRect(), tx = (r.left + r.width / 2 - sr.left) / k, ty = (r.top + r.height / 2 - sr.top) / k;
-    el.style.setProperty("--dx", `${+el.dataset.fx - tx}px`); el.style.setProperty("--dy", `${+el.dataset.fy - ty}px`); el.classList.add("go");
+    el.style.setProperty("--dx", `${+el.dataset.fx - tx}px`); el.style.setProperty("--dy", `${+el.dataset.fy - ty}px`); el.classList.add("launch");
   });
 }
 
