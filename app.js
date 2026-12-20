@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=38";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=38";
+import * as E from "./engine.js?v=39";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=39";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -88,7 +88,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=38`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=39`)); }
 let amb = null;
 function syncAmbience() { // quiet tavern loop while at a table, off on the menu or when muted
   const want = !!(S.mode && !S.muted && CLIPS.ambience);
@@ -337,9 +337,10 @@ function homeStage(joinRoom) {
   const T = L.table, port = L === LAYOUTS.port, Lk = S.look, me0 = { animal: Lk.animal, colour: Lk.colour };
   const cx = L.cx, cy = port ? 470 : 300;
   // empty seats round the table for practice opponents
-  const n = S.demo.bots, seats = Array.from({ length: n }, (_, kk) => {
+  const n = S.demo.bots, fresh = S.ui.ghostN !== n; S.ui.ghostN = n;
+  const seats = Array.from({ length: n }, (_, kk) => {
     const deg = seatAngles(n)[kk], a = (deg * Math.PI) / 180;
-    return `<div class="ghostseat" style="left:${L.cx + L.sr[0] * Math.cos(a)}px;top:${L.cy + L.sr[1] * Math.sin(a)}px"></div>`;
+    return `<div class="ghostseat ${fresh ? "fresh" : ""}" style="left:${L.cx + L.sr[0] * Math.cos(a)}px;top:${L.cy + L.sr[1] * Math.sin(a)}px"></div>`;
   }).join("");
   const buttons = joinRoom
     ? `<div class="homebtns"><span class="roomchip">Room ${esc(S.code)}</span><button class="hbtn green" data-act="join-room">Take a seat</button></div>`

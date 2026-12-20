@@ -522,7 +522,9 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .dock .qty span { min-width: 0; text-align: center; display: block; }
 
 /* ================= main menu on the table ================= */
-.stage.menu .ghostseat { position: absolute; width: 90px; height: 90px; transform: translate(-50%, -50%); border-radius: 50%; border: 3px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.18); animation: pop .3s cubic-bezier(.34,1.56,.64,1); }
+.stage.menu .ghostseat { position: absolute; width: 90px; height: 90px; transform: translate(-50%, -50%); border-radius: 50%; border: 3px dashed rgba(255,255,255,.22); background: rgba(0,0,0,.18); }
+.stage.menu .ghostseat.fresh { animation: ghostPop .3s cubic-bezier(.34,1.56,.64,1); }
+@keyframes ghostPop { from { transform: translate(-50%, -50%) scale(.6); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 .stage .hero-me { position: absolute; transform: translate(-50%, 0); width: 640px; text-align: center; z-index: 8; }
 .stage .hero-me .ring.big { width: 190px; height: 190px; margin: 0 auto; border-radius: 50%; padding: 7px; box-sizing: border-box; background: var(--c);
   box-shadow: 0 0 0 4px #120d0a, 0 0 0 14px color-mix(in srgb, var(--c) 30%, transparent), 0 20px 50px rgba(0,0,0,.55); transition: background .2s; }
@@ -570,3 +572,7 @@ body:has(.stagewrap) { overflow: hidden; }
 /* 12 colours on one row */
 .stage .hero-me .swatches { flex-wrap: nowrap; gap: 8px; }
 .stage .hero-me .swatch { width: 40px; height: 40px; flex: none; }
+/* pop-ins that keep horizontal centring (no sideways jump) */
+@keyframes popX { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.stage .banner.red { animation: popX .3s cubic-bezier(.34,1.56,.64,1); }
+.stage .peektag { animation: popX .25s cubic-bezier(.34,1.56,.64,1); }
