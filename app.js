@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=31";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=31";
+import * as E from "./engine.js?v=32";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=32";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -335,7 +335,7 @@ function bubbleHTML(s) {
   if (v.status !== "bidding" || !v.bid || v.bid.by !== p.id || s.me) return "";
   const age = Date.now() - S.ui.bidAt; if (age > 4500) return "";
   const y = s.top ? s.y + 92 : s.y - 104;
-  return `<div class="bubble ${age < 400 ? "fresh" : ""}" style="left:${s.x}px;top:${y}px;--c:${p.colour}">${bidText(v.bid.qty, v.bid.face)} ${die(v.bid.face, 22)}</div>`;
+  return `<div class="bubble ${age < 400 ? "fresh" : ""}" style="left:${Math.min(L.W - 130, Math.max(130, s.x))}px;top:${y}px;--c:${p.colour}">${bidText(v.bid.qty, v.bid.face)} ${die(v.bid.face, 22)}</div>`;
 }
 function cupHTML(s, st) {
   const v = V(), p = s.p, res = S.ui.reveal?.res;
@@ -750,11 +750,11 @@ function demoScheduleLifts(res) {
   S.demo.liftTimers.forEach(clearTimeout); S.demo.liftTimers = [];
   const ids = res.players.map((p) => p.id), i0 = Math.max(0, ids.indexOf(res.caller));
   const order = [...ids.slice(i0), ...ids.slice(0, i0)].filter((id) => id !== "me");
-  let t = T_CALL + 500;
-  for (const id of order) { t += 1500 + Math.random() * 1300; S.demo.liftTimers.push(setTimeout(() => demoLift(id), t)); }
+  let t = T_CALL + 500; const step = Math.min(1, 6 / Math.max(1, order.length)); // whole table lifts within ~12s
+  for (const id of order) { t += (1500 + Math.random() * 1300) * step; S.demo.liftTimers.push(setTimeout(() => demoLift(id), t)); }
 }
 function demoNext() { const g = S.demo.game; if (g.status !== "reveal") return; S.ui.reveal = null; S.demo.revealed = []; E.startRound(g); S.ui.roundAt = Date.now(); publishDemo(); botShakes(); }
-function botShakes() { for (const p of S.demo.game.players) if (p.bot && p.diceCount > 0) { const t = 300 + Math.random() * 2500; setTimeout(() => remoteShake(p.id), t); setTimeout(() => remoteShake(p.id), t + 700); } }
+function botShakes() { for (const p of S.demo.game.players) if (p.bot && p.diceCount > 0) { const t = 300 + Math.random() * 2500; S.demo.liftTimers.push(setTimeout(() => remoteShake(p.id), t), setTimeout(() => remoteShake(p.id), t + 700)); } }
 function demoTick() {
   const g = S.demo.game; if (!g || S.mode !== "demo") return;
   clearTimeout(S.demo.timer);
