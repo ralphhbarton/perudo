@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=51";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=51";
+import * as E from "./engine.js?v=52";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=52";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=51`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=52`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -473,7 +473,9 @@ function seatHTML(s, st) {
   let count = p.diceCount, losing = false;
   if (st && res?.loser === p.id) { count = p.diceCount + 1; losing = st.stage === "verdict" || st.stage === "done"; }
   const tag = st && res?.caller === p.id ? `<span class="tag dudo">DUDO!</span>` : out ? `<span class="tag">OUT</span>` : "";
-  const minus = losing ? `<span class="minus">−1</span><span class="rolloff">${die(1 + (p.id.length % 6), 34, p.colour)}</span>` : "";
+  // animations resume where they were on a redraw instead of starting again
+  const vAge = Math.max(0, Date.now() - (S.ui.reveal?.verdictAt || Date.now()));
+  const minus = losing ? `<span class="minus" style="animation-delay:-${vAge}ms">−1</span>${vAge < 2400 ? `<span class="rolloff" style="animation-delay:${350 - vAge}ms">${die(1 + (p.id.length % 6), 34, p.colour)}</span>` : ""}` : "";
   const dots = turn && !s.me ? `<div class="dots" style="--c:${p.colour}"><i></i><i></i><i></i></div>` : "";
   return `<div class="pod ${s.me ? "me" : ""} ${turn ? "turn" : ""} ${out ? "out" : ""} ${p.diceCount === 1 && v.status === "bidding" ? "lastdie" : ""} ${v.status === "bidding" && !turn ? "dim" : ""}" style="left:${s.x}px;top:${s.y}px;--c:${p.colour}">
     <div class="ring">${faceHTML(p, mood)}${tag}${minus}</div>
@@ -533,8 +535,8 @@ function centreHTML(st) {
     const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40;
     const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * T_GAP}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""} ${!verdict && i === res.qty - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
     return `<div class="centre" style="${cpos()}"><div class="words ${short ? "short" : made ? "made" : ""}">${bidText(res.qty, res.face)}</div>
-      <div class="slots ${made ? "made" : ""}">${row}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(n, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div>
-      ${made ? `<div class="tick">✓</div>` : ""}</div>${verdict ? winnerPop(res) : ""}`;
+      <div class="slots ${made ? "made" : ""}" style="${made ? `animation-delay:-${Date.now() - (R.madeAt ||= Date.now())}ms` : ""}">${row}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(n, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div>
+      ${made ? `<div class="tick" style="animation-delay:-${Date.now() - (R.madeAt ||= Date.now())}ms">✓</div>` : ""}</div>${verdict ? winnerPop(res) : ""}`;
   }
   if (!v.bid) return "";
   const b = v.bid, sz = b.qty > 12 ? 24 : 34;
@@ -545,7 +547,7 @@ function centreHTML(st) {
 function winnerPop(res) {
   const wid = res.actual >= res.qty ? res.bidder : res.caller, w = pById(wid); if (!w) return "";
   const age = Date.now() - (S.ui.reveal?.verdictAt || 0); if (age < 0 || age > 4200) return "";
-  return `<div class="winpop" style="--c:${w.colour};left:${L.cx}px;top:${L.centre}px"><div class="burst"></div>${faceHTML(w, "happy")}<div class="wn">${wid === S.v.meId ? "You win" : esc(w.name) + " wins"} the round</div></div>`;
+  return `<div class="winpop" style="--c:${w.colour};left:${L.cx}px;top:${L.centre}px;animation-delay:-${age}ms,-${age}ms"><div class="burst"></div>${faceHTML(w, "happy")}<div class="wn">${wid === S.v.meId ? "You win" : esc(w.name) + " wins"} the round</div></div>`;
 }
 const cpos = () => `left:${L.cx}px;top:${L.centre}px`;
 function bannerHTML(st) {
