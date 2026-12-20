@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=43";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=43";
+import * as E from "./engine.js?v=44";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=44";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -89,7 +89,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=43`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=44`)); }
 const LOOPS = { ambience: 0.06, music: 0.14 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -106,6 +106,16 @@ function syncAmbience() { // tavern chatter and music, looping quietly while at 
       }
     } catch {}
   }
+}
+function duck(secs, to = 0.3) { // lower the music and chatter under a big sound, then bring them back
+  try {
+    const now = actx.currentTime;
+    for (const [name, l] of Object.entries(loops)) {
+      const full = LOOPS[name], g = l.g.gain;
+      g.cancelScheduledValues(now); g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(full * to, now + 0.15); g.setValueAtTime(full * to, now + secs); g.linearRampToValueAtTime(full, now + secs + 1.2);
+    }
+  } catch {}
 }
 // soft click on every button, except ones that already make their own sound
 document.addEventListener("pointerdown", (e) => {
@@ -164,18 +174,18 @@ function beep(notes) {
 const SFX = {
   turn: () => playClip("turn", 0.7) || beep([[660, 0.12], [880, 0.18]]),
   bid: () => playClip("chip", 0.8, { rate: 0.9 + Math.random() * 0.25 }) || beep([[520, 0.06, "triangle"]]),
-  dudo: (caller) => { if (!playClip("slap", 0.9)) return beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]); playClip(voiceFor(caller), 1, { delay: 0.05 }); playClip("sting", 0.45, { delay: 0.75 }); },
+  dudo: (caller) => { duck(3.2); if (!playClip("slap", 0.55)) return beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]); playClip(voiceFor(caller), 0.75, { delay: 0.05 }); playClip("sting", 0.25, { delay: 0.75 }); },
   lift: (vol = 0.8) => playClip("lift", vol, { rate: 0.92 + Math.random() * 0.16 }) || beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
-  good: () => playClip("win", 0.6) || beep([[523, 0.1], [659, 0.1], [784, 0.2]]),
-  bad: () => playClip("lose", 0.6) || beep([[392, 0.15], [311, 0.3]]),
-  gameWin: () => playClip("gamewin", 0.7) || beep([[523, 0.12], [659, 0.12], [784, 0.12], [1046, 0.3]]),
+  good: () => (duck(1.2), playClip("win", 0.6)) || beep([[523, 0.1], [659, 0.1], [784, 0.2]]),
+  bad: () => (duck(3), playClip("lose", 0.6)) || beep([[392, 0.15], [311, 0.3]]),
+  gameWin: () => (duck(2.3, 0.15), playClip("gamewin", 0.7)) || beep([[523, 0.12], [659, 0.12], [784, 0.12], [1046, 0.3]]),
   count: (i) => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.8, { rate: Math.pow(2, Math.min(i, 12) / 24) }) || beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
   rattle: () => noise(0.5),
   rattleHit: () => noise(0.13),
   slam: () => playClip("slam", 0.9) || (beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]), noise(0.07)),
   clink: () => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.45, { rate: 1.1 + Math.random() * 0.2 }) || beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
   ui: () => playClip("chip", 0.3, { rate: 1.5 + Math.random() * 0.2 }) || beep([[1400, 0.025, "triangle"]]),
-  start: () => playClip("start", 0.7),
+  start: () => (duck(1.8), playClip("start", 0.7)),
   ready: () => playClip("ready", 0.8) || beep([[988, 0.08], [1319, 0.14]]),
   made: () => playClip("made", 0.55) || beep([[1319, 0.12, "triangle"]]),
   out: () => playClip("out", 0.8),
