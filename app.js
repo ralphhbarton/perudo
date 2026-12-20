@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=34";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=34";
+import * as E from "./engine.js?v=35";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=35";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -67,8 +67,33 @@ const faceHTML = (p, mood = "", cls = "") => `<div class="face ${cls}" style="--
 
 // ---------------------------------------------------------------- sound (quiet, mutable)
 let actx;
+// recorded sound clips (fall back to the synth versions until loaded)
+const CLIPS = {};
+function loadClip(name, url) {
+  fetch(url).then((r) => r.arrayBuffer()).then((ab) => {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    return actx.decodeAudioData(ab);
+  }).then((b) => { CLIPS[name] = b; }).catch(() => {});
+}
+function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly faded at both ends
+  if (S.muted) return;
+  try {
+    if (actx.state === "suspended") actx.resume();
+    const len = Math.min(dur, buf.duration), off = Math.random() * Math.max(0, buf.duration - len), now = actx.currentTime;
+    const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf;
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + 0.015);
+    g.gain.setValueAtTime(vol, now + Math.max(0.02, len - 0.05)); g.gain.linearRampToValueAtTime(0, now + len);
+    src.connect(g).connect(actx.destination); src.start(now, off, len);
+  } catch {}
+}
+let clipsAsked = false;
+function wantClips() { if (clipsAsked) return; clipsAsked = true; loadClip("shake", "./sounds/shake.mp3?v=35"); }
+document.addEventListener("pointerdown", wantClips, { once: true });
+document.addEventListener("keydown", wantClips, { once: true });
+
 function noise(dur) { // dice rattling in a cup: wooden clacks over a low cup rumble
   if (S.muted) return;
+  if (CLIPS.shake) return playSlice(CLIPS.shake, Math.max(0.16, dur), 0.9);
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const sr = actx.sampleRate, n = Math.floor(sr * dur), buf = actx.createBuffer(1, n, sr), d = buf.getChannelData(0);
