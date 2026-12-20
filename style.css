@@ -576,3 +576,4 @@ body:has(.stagewrap) { overflow: hidden; }
 @keyframes popX { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
 .stage .banner.red { animation: popX .3s cubic-bezier(.34,1.56,.64,1); }
 .stage .peektag { animation: popX .25s cubic-bezier(.34,1.56,.64,1); }
+.stage .ib.off { opacity: .45; }
