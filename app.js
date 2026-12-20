@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=47";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=47";
+import * as E from "./engine.js?v=48";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=48";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -110,7 +110,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=47`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=48`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -926,6 +926,18 @@ async function refresh() {
   if (!r.data) { toast("That room doesn't exist"); return leave(); }
   const sig = JSON.stringify([r.data, p.data, b.data]); if (sig === S.online.sig) return; S.online.sig = sig;
   const room = r.data, mine = p.data.find((x) => x.id === S.client), iAmOut = mine && mine.dice_count === 0 && room.status === "bidding";
+  // two players can't share a colour: whoever joined later moves to the first free one
+  if (mine && (room.status === "lobby" || room.status === "finished") && !S.ui.recolouring) {
+    const earlier = p.data.slice(0, p.data.indexOf(mine)), taken = new Set(p.data.filter((x) => x.id !== S.client).map((x) => x.colour));
+    if (earlier.some((x) => x.colour === mine.colour)) {
+      const free = COLOURS.map((c) => c.id).find((c) => !taken.has(c));
+      if (free) {
+        S.ui.recolouring = true;
+        sb.rpc("set_look", { p_code: S.code, p_client: S.client, p_animal: mine.animal, p_colour: free })
+          .then(() => { S.ui.recolouring = false; toast(`${COLOURS.find((c) => c.id === mine.colour)?.name || "That colour"} was taken, so you're ${COLOURS.find((c) => c.id === free)?.name}`); soon(); });
+      }
+    }
+  }
   if (room.status === "bidding" && room.round !== S.ui.lastRound) { S.ui.lastRound = room.round; S.ui.roundAt = Date.now(); }
   const lr = room.last_result;
   setView({
