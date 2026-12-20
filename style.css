@@ -658,3 +658,8 @@ body:has(.stagewrap) { overflow: hidden; }
   75%  { transform: translate(0, -10px) scale(1.1) rotate(4deg); opacity: 1; }
   100% { transform: none; opacity: 1; }
 }
+/* podium: its own entrance (the round pop-up's one also re-centres, which threw the layout off) */
+.stage .podium { display: grid; grid-template-columns: 140px 160px 140px; align-items: end; justify-items: center; gap: 22px; margin-bottom: 18px; }
+.stage .place { animation: placeIn .55s cubic-bezier(.34,1.56,.64,1) both; }
+.stage .place.empty { animation: none; }
+@keyframes placeIn { from { transform: translateY(24px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }

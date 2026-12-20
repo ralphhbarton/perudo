@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=64";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=64";
+import * as E from "./engine.js?v=65";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=65";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=64`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=65`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -542,8 +542,8 @@ function centreHTML(st) {
     const known = [...(S.ui.outOrder || [])].reverse().filter((id) => id !== v.winnerId && pById(id));
     const rest = v.players.filter((p) => p.id !== v.winnerId && !known.includes(p.id)).map((p) => p.id);
     const [second, third] = [...known, ...rest].map(pById);
-    const place = (p, n) => p ? `<div class="place p${n}" style="--c:${p.colour}">${faceHTML(p, "")}<div class="pname">${p.id === v.meId ? "You" : esc(p.name)}</div><div class="plinth" style="color:${contrastInk(p.colour)}">${n}</div></div>` : "";
-    return `<div class="centre" style="${cpos()}"><div class="podium">${place(second, 2)}<div class="place p1 winner" style="--c:${w.colour}">${faceHTML(w, "happy")}<div class="plinth" style="color:${contrastInk(w.colour)}">1</div></div>${place(third, 3)}</div>
+    const place = (p, n) => p ? `<div class="place p${n}" style="--c:${p.colour}">${faceHTML(p, "")}<div class="pname">${p.id === v.meId ? "You" : esc(p.name)}</div><div class="plinth" style="color:${contrastInk(p.colour)}">${n}</div></div>` : `<div class="place p${n} empty"></div>`;
+    return `<div class="centre" style="${cpos()}"><div class="podium">${place(second, 2)}<div class="place p1" style="--c:${w.colour}">${faceHTML(w, "happy")}<div class="pname">${w.id === v.meId ? "You" : esc(w.name)}</div><div class="plinth" style="color:${contrastInk(w.colour)}">1</div></div>${place(third, 3)}</div>
       <div class="words">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div></div>`;
   }
   if (st) {
