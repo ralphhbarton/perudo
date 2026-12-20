@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=48";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=48";
+import * as E from "./engine.js?v=51";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=51";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -8,8 +8,25 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+// one player per browser tab: the first tab keeps the saved ID (so a refresh rejoins the same seat),
+// any extra tab open at the same time gets its own ID, so two tabs can play against each other
+function tabClient() {
+  const ss = (() => { try { return window.sessionStorage; } catch { return null; } })();
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () => ((Math.random() * 16) | 0).toString(16)));
+  let base; try { base = JSON.parse(localStorage.getItem("perudo_client2")); } catch {}
+  if (!base) { base = uuid(); try { localStorage.setItem("perudo_client2", JSON.stringify(base)); } catch {} }
+  const tab = ss?.getItem("perudo_tab") || uuid(); ss?.setItem("perudo_tab", tab);
+  let id = ss?.getItem("perudo_tabclient");
+  if (!id) {
+    let lock = null; try { lock = JSON.parse(localStorage.getItem("perudo_lock")); } catch {}
+    id = lock && lock.tab !== tab && Date.now() - lock.ts < 6000 ? uuid() : base;
+    ss?.setItem("perudo_tabclient", id);
+  }
+  if (id === base) { const beat = () => { try { localStorage.setItem("perudo_lock", JSON.stringify({ tab, ts: Date.now() })); } catch {} }; beat(); setInterval(beat, 2000); }
+  return id;
+}
 const S = {
-  client: store.get("perudo_client2", null) || (() => { const id = crypto.randomUUID(); store.set("perudo_client2", id); return id; })(),
+  client: tabClient(),
   name: store.get("perudo_name2", ""),
   look: store.get("perudo_look", { animal: "fox", colour: "#e4572e" }),
   muted: store.get("perudo_muted", false),
@@ -58,27 +75,28 @@ function die(v, size = 40, colour = NEUTRAL, cls = "", wild = false) {
   const ink = contrastInk(colour);
   return `<svg class="die ${cls}" width="${size}" height="${size}" viewBox="0 0 100 100"><rect x="5" y="5" width="90" height="90" rx="20" fill="${colour}" stroke="rgba(0,0,0,.25)" stroke-width="3"/>${PIPS[v].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${v === 1 ? 13 : 9.5}" fill="${ink}"/>`).join("")}${wild ? `<rect x="2" y="2" width="96" height="96" rx="22" fill="none" stroke="#ffd23f" stroke-width="7"/>` : ""}</svg>`;
 }
-// cups drawn as a cone seen from slightly above: lit closed end on top, rim ellipse on the felt, soft contact shadow
-const cup = (c) => `<svg class="cup" viewBox="0 0 60 66" aria-hidden="true">
-  <ellipse cx="30" cy="57" rx="27" ry="7.5" fill="url(#cupShadow)"/>
-  <path d="M6 54 L15.5 13 L44.5 13 L54 54 A24 7 0 0 1 6 54 Z" fill="${c}"/>
-  <path d="M6 54 L15.5 13 L44.5 13 L54 54 A24 7 0 0 1 6 54 Z" fill="url(#cupSide)"/>
-  <path d="M8.1 45 A22.2 6.4 0 0 0 51.9 45" stroke="rgba(0,0,0,.30)" stroke-width="3.2" fill="none"/>
-  <path d="M7.4 48.6 A22.8 6.6 0 0 0 52.6 48.6" stroke="rgba(255,255,255,.30)" stroke-width="1.1" fill="none"/>
-  <path d="M14.1 19.5 A16 5.2 0 0 0 45.9 19.5" stroke="rgba(0,0,0,.22)" stroke-width="2" fill="none"/>
-  <path d="M6 54 A24 7 0 0 0 54 54" stroke="rgba(0,0,0,.35)" stroke-width="1.4" fill="none"/>
-  <ellipse cx="30" cy="13" rx="14.5" ry="4.6" fill="${c}"/>
-  <ellipse cx="30" cy="13" rx="14.5" ry="4.6" fill="url(#cupTop)"/>
-  <ellipse cx="30" cy="13" rx="14.5" ry="4.6" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".8"/></svg>`;
-const cupUp = (c) => `<svg class="cupup" viewBox="0 0 60 66" aria-hidden="true">
-  <ellipse cx="30" cy="58" rx="19" ry="5.5" fill="url(#cupShadow)"/>
-  <path d="M6 13 L15.5 54 A14.5 4.6 0 0 0 44.5 54 L54 13 Z" fill="${c}"/>
-  <path d="M6 13 L15.5 54 A14.5 4.6 0 0 0 44.5 54 L54 13 Z" fill="url(#cupSide)"/>
-  <path d="M8 22 A22.3 6.5 0 0 0 52 22" stroke="rgba(0,0,0,.30)" stroke-width="3.2" fill="none"/>
-  <path d="M8.9 25.6 A21.7 6.3 0 0 0 51.1 25.6" stroke="rgba(255,255,255,.28)" stroke-width="1.1" fill="none"/>
-  <ellipse cx="30" cy="13" rx="24" ry="7" fill="${c}"/>
-  <ellipse cx="30" cy="13.6" rx="21.6" ry="5.8" fill="url(#cupInside)"/>
-  <ellipse cx="30" cy="13" rx="24" ry="7" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/></svg>`;
+// cups drawn in perspective. k = how round the ellipses look (how steeply you look down on it):
+// other players' cups are across the table, seen fairly side-on (k .3); your own is right under you, seen from above (k .58)
+function cupSVG(c, k, upright, cls) {
+  const W = 60, rTop = 14.5, rBot = 24, h = 42 * Math.sqrt(1 - k * k) + 2;
+  const rN = upright ? rBot : rTop, rF = upright ? rTop : rBot; // radius at the top of the drawing, and at the bottom (on the felt)
+  const yT = 3 + rN * k, yB = yT + h, H = Math.ceil(yB + rF * k + 6), cx = W / 2;
+  const at = (t) => ({ r: rN + (rF - rN) * t, y: yT + h * t });
+  const front = (t, sw, col) => { const { r, y } = at(t); return `<path d="M${cx - r} ${y} A${r} ${r * k} 0 0 0 ${cx + r} ${y}" stroke="${col}" stroke-width="${sw}" fill="none"/>`; };
+  const body = `M${cx - rN} ${yT} L${cx - rF} ${yB} A${rF} ${rF * k} 0 0 0 ${cx + rF} ${yB} L${cx + rN} ${yT} Z`;
+  const shadow = `<ellipse cx="${cx}" cy="${yB + 2}" rx="${rF + 4}" ry="${(rF + 4) * k + 1.5}" fill="url(#cupShadow)"/>`;
+  const sides = `<path d="${body}" fill="${c}"/><path d="${body}" fill="url(#cupSide)"/>`;
+  const top = upright
+    ? `<ellipse cx="${cx}" cy="${yT}" rx="${rN}" ry="${rN * k}" fill="${c}"/><ellipse cx="${cx}" cy="${yT + rN * k * 0.12}" rx="${rN - 2.4}" ry="${(rN - 2.4) * k}" fill="url(#cupInside)"/><ellipse cx="${cx}" cy="${yT}" rx="${rN}" ry="${rN * k}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1"/>`
+    : `<ellipse cx="${cx}" cy="${yT}" rx="${rN}" ry="${rN * k}" fill="${c}"/><ellipse cx="${cx}" cy="${yT}" rx="${rN}" ry="${rN * k}" fill="url(#cupTop)"/><ellipse cx="${cx}" cy="${yT}" rx="${rN}" ry="${rN * k}" fill="none" stroke="rgba(0,0,0,.25)" stroke-width=".8"/>`;
+  const bands = upright
+    ? front(0.2, 3.2, "rgba(0,0,0,.30)") + front(0.27, 1.1, "rgba(255,255,255,.28)")
+    : front(0.78, 3.2, "rgba(0,0,0,.30)") + front(0.86, 1.1, "rgba(255,255,255,.30)") + front(0.15, 2, "rgba(0,0,0,.22)") + front(1, 1.4, "rgba(0,0,0,.35)");
+  return `<svg class="${cls}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${shadow}${sides}${bands}${top}</svg>`;
+}
+const cup = (c) => cupSVG(c, 0.3, false, "cup");          // across the table
+const cupMine = (c) => cupSVG(c, 0.58, false, "cup mine"); // yours, upside down in front of you
+const cupUp = (c) => cupSVG(c, 0.62, true, "cupup");       // yours, held open while you scoop and shake
 const SVG_DEFS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="cupSide" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".18" stop-color="#fff" stop-opacity=".30"/><stop offset=".34" stop-color="#fff" stop-opacity=".06"/><stop offset=".7" stop-color="#000" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
   <linearGradient id="cupTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".6" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity=".15"/></linearGradient>
@@ -110,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=48`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=51`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -255,12 +273,16 @@ function setView(v) {
 }
 
 // ---------------------------------------------------------------- reveal: each player lifts their own cup
-const T_CALL = 1300, T_VERDICT = 3400, T_FLY = 1100, T_GAP = 220;
+const T_CALL = 1900, T_VERDICT = 4500, FLY_DUR = 1000, T_FLY = 1300, T_GAP = 380;
 function startReveal(key, res) {
   clearTimeout(S.ui.liftAllT);
   if (S.mode === "online" && S.v?.hostId === S.v?.meId) S.ui.liftAllT = setTimeout(() => { const st = revealState(); if (S.ui.revealKey === key && st?.stage === "open") rpc("reveal_all", {}); }, 20000);
   const stg = document.getElementById("stage"); if (stg) { stg.classList.remove("slam"); void stg.offsetWidth; stg.classList.add("slam"); }
   S.ui.revealKey = key; S.ui.reveal = { res, start: Date.now(), verdictAt: null, sig: "" };
+  // if you wander off (e.g. back to Teams), your own cup lifts itself after 25s so the round never waits on you
+  clearTimeout(S.ui.autoLiftT);
+  if (S.mode === "online" && res.players.some((x) => x.id === S.v?.meId))
+    S.ui.autoLiftT = setTimeout(() => { const st = revealState(); if (S.ui.revealKey === key && st?.stage === "open" && !st.lifted.includes(S.v?.meId)) act.lift(); }, 25000);
   SFX.dudo(res.caller);
   if (S.mode === "demo") demoScheduleLifts(res);
   clearInterval(S.ui.revealTimer);
@@ -269,7 +291,7 @@ function startReveal(key, res) {
     const sig = `${st.stage}-${st.lifted.length}`;
     if (sig !== S.ui.reveal.sig) {
       const prevLifted = +(S.ui.reveal.sig.split("-")[1] || 0);
-      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) { const at = T_FLY - 150 + (i - (S.ui.reveal.ticked || 0)) * T_GAP; setTimeout(() => SFX.count(i), at); if (i + 1 === res.qty) setTimeout(SFX.made, at + 90); } S.ui.reveal.ticked = c; }
+      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) { const at = FLY_DUR * 0.72 + (i - (S.ui.reveal.ticked || 0)) * T_GAP; setTimeout(() => SFX.count(i), at); if (i + 1 === res.qty) setTimeout(SFX.made, at + 90); } S.ui.reveal.ticked = c; }
       if (st.stage === "verdict" && !S.ui.reveal.sounded) {
         S.ui.reveal.sounded = true; res.loser === S.v?.meId ? SFX.bad() : SFX.good();
         if (pById(res.loser)?.diceCount === 0) setTimeout(SFX.out, 900);
@@ -420,7 +442,7 @@ function homeStage(joinRoom) {
       <div class="ring big">${faceHTML(me0, "happy")}</div>
       <button class="arrow right" data-act="ani-next" aria-label="Next animal">›</button>
       <div class="plate"><input id="nm" maxlength="20" value="${esc(S.name)}" placeholder="Your name" aria-label="Your name" autocomplete="off"></div>
-      <div class="kit">${cup(Lk.colour)}${[6, 3, 1].map((d) => die(d, 34, Lk.colour, "", d === 1)).join("")}</div>
+      <div class="kit">${cupMine(Lk.colour)}${[6, 3, 1].map((d) => die(d, 34, Lk.colour, "", d === 1)).join("")}</div>
       <div class="swatches">${COLOURS.map((c) => `<button class="swatch ${Lk.colour === c.id ? "sel" : ""}" data-colour="${c.id}" aria-label="${c.name}" style="background:${c.id}"></button>`).join("")}</div>
     </div>
     ${buttons}
@@ -522,7 +544,7 @@ function centreHTML(st) {
 
 function winnerPop(res) {
   const wid = res.actual >= res.qty ? res.bidder : res.caller, w = pById(wid); if (!w) return "";
-  const age = Date.now() - (S.ui.reveal?.verdictAt || 0); if (age < 0 || age > 3200) return "";
+  const age = Date.now() - (S.ui.reveal?.verdictAt || 0); if (age < 0 || age > 4200) return "";
   return `<div class="winpop" style="--c:${w.colour};left:${L.cx}px;top:${L.centre}px"><div class="burst"></div>${faceHTML(w, "happy")}<div class="wn">${wid === S.v.meId ? "You win" : esc(w.name) + " wins"} the round</div></div>`;
 }
 const cpos = () => `left:${L.cx}px;top:${L.centre}px`;
@@ -557,7 +579,7 @@ function meHTML(s, st) {
     const shaken = S.ui.shakenRound === v.round;
     if (v.turnId === v.meId && shaken) row = dice;
     else if (shaken) {
-      row = `<div class="covered ${S.ui.peeking ? "peeking" : ""} justslammed" id="mycup">${dice}<div class="bigcup" data-peek>${cup(m.colour)}</div></div>`;
+      row = `<div class="covered ${S.ui.peeking ? "peeking" : ""} justslammed" id="mycup">${dice}<div class="bigcup" data-peek>${cupMine(m.colour)}</div></div>`;
       under = `<button class="peekbtn" data-peek style="--c:${m.colour}">${EYE} Hold to peek</button>`;
     } else {
       // dice loose on the table, cup standing upright beside them: press, wiggle, let go

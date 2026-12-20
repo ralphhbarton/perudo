@@ -586,3 +586,7 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .pickup.ready .cupup { filter: drop-shadow(0 0 14px #ffd23f); }
 .stage .cupspot::after { display: none; }
 .stage .cupspot .cup { width: 60px; height: 66px; }
+/* slower, easier-to-follow reveal */
+.stage .slotwrap.fly.go { animation-duration: 1s; }
+.stage .cupspot .cup { transition-duration: .85s; }
+.stage .winpop { animation: winIn .7s cubic-bezier(.34,1.56,.64,1) both, fadeout 4.2s forwards; }
