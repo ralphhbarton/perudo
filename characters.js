@@ -4,7 +4,7 @@
 export const COLOURS = [
   { id: "#e4572e", name: "Red" }, { id: "#f3a712", name: "Amber" }, { id: "#ffd23f", name: "Yellow" },
   { id: "#6cc551", name: "Green" }, { id: "#2ec4b6", name: "Teal" }, { id: "#3a86ff", name: "Blue" },
-  { id: "#8f5cf0", name: "Violet" }, { id: "#ff5d8f", name: "Pink" }, { id: "#f4f1ea", name: "White" }, { id: "#2b2d42", name: "Black" },
+  { id: "#8f5cf0", name: "Violet" }, { id: "#ff5d8f", name: "Pink" }, { id: "#f4f1ea", name: "White" }, { id: "#2b2d42", name: "Black" }, { id: "#8b5e34", name: "Brown" }, { id: "#b5e61d", name: "Lime" },
 ];
 
 const INK = "#231a15";

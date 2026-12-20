@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=28";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=28";
+import * as E from "./engine.js?v=30";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=30";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -178,6 +178,17 @@ const LAYOUTS = {
   port: { W: 1000, H: 1530, table: [70, 90, 860, 1000], cx: 500, cy: 590, sr: [395, 480], cr: [270, 330], me: [500, 1075], mez: 1165, centre: 560, dudo: [70, 1290], dock: [320, 1262], ang: [140, 260] },
 };
 let L = LAYOUTS.land;
+// angles for `count` seats spaced evenly by distance round the oval (not by angle), leaving a gap at the bottom for you
+function seatAngles(count) {
+  if (count <= 1) return [270];
+  const span = count > 8 ? 290 : L.ang[1], a0 = count > 8 ? 90 + (360 - span) / 2 : L.ang[0];
+  const pts = [], N = 400; let len = 0, prev = null;
+  for (let i = 0; i <= N; i++) {
+    const d = a0 + (span * i) / N, a = (d * Math.PI) / 180, p = [L.sr[0] * Math.cos(a), L.sr[1] * Math.sin(a)];
+    if (prev) len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); pts.push([d, len]); prev = p;
+  }
+  return Array.from({ length: count }, (_, k) => { const t = (len * k) / (count - 1); return pts.find((q) => q[1] >= t - 0.001)[0]; });
+}
 const pickLayout = () => (L = window.innerWidth / window.innerHeight < 0.95 ? LAYOUTS.port : LAYOUTS.land);
 function seatLayout() {
   const v = V(), sorted = [...v.players].sort((a, b) => a.seat - b.seat);
@@ -187,7 +198,7 @@ function seatLayout() {
     const k = (i - start + n) % n;
     if (k === 0 && p.id === v.meId) return { p, me: true, x: L.me[0], y: L.me[1] };
     const kk = p.id === v.meId ? k : (v.players.some((q) => q.id === v.meId) ? k - 1 : k);
-    const deg = others <= 1 ? 270 : L.ang[0] + (kk * L.ang[1]) / (others - 1);
+    const deg = seatAngles(others)[kk];
     const a = (deg * Math.PI) / 180, c = Math.cos(a), si = Math.sin(a);
     const x = L.cx + L.sr[0] * c, y = L.cy + L.sr[1] * si;
     return { p, x, y, cx: L.cx + L.cr[0] * c, cy: L.cy + L.cr[1] * si, top: si < -0.6 };
@@ -195,7 +206,8 @@ function seatLayout() {
 }
 function fitStage() {
   const st = document.getElementById("stage"); if (!st) return;
-  const k = Math.min(window.innerWidth / L.W, (window.innerHeight - 4) / L.H);
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const k = Math.min(vw / L.W, vh / L.H) * 0.98;
   st.style.transform = `scale(${k})`; st.parentElement.style.height = L.H * k + "px"; st.parentElement.style.width = L.W * k + "px";
 }
 window.addEventListener("resize", () => { const was = L; pickLayout(); if (was !== L && S.ui.view !== null) { S.ui.view = S.ui.view === "join" ? null : S.ui.view; render(); } else fitStage(); });
@@ -250,7 +262,7 @@ function homeStage(joinRoom) {
   const cx = L.cx, cy = port ? 470 : 300;
   // empty seats round the table for practice opponents
   const n = S.demo.bots, seats = Array.from({ length: n }, (_, kk) => {
-    const deg = n <= 1 ? 270 : L.ang[0] + (kk * L.ang[1]) / (n - 1), a = (deg * Math.PI) / 180;
+    const deg = seatAngles(n)[kk], a = (deg * Math.PI) / 180;
     return `<div class="ghostseat" style="left:${L.cx + L.sr[0] * Math.cos(a)}px;top:${L.cy + L.sr[1] * Math.sin(a)}px"></div>`;
   }).join("");
   const buttons = joinRoom
@@ -295,7 +307,7 @@ function renderJoin() { homeStage(true); }
 const PEEK = {}; // id -> until timestamp
 const peeking = (id) => (PEEK[id] || 0) > Date.now();
 function pips(p, count, losing) {
-  return `<div class="pips">${Array.from({ length: 5 }, (_, i) => `<i class="${i >= count ? "gone" : losing && i === count - 1 ? "losing" : ""}"></i>`).join("")}</div>`;
+  return `<div class="pips">${Array.from({ length: S.v?.startDice || 5 }, (_, i) => `<i class="${i >= count ? "gone" : losing && i === count - 1 ? "losing" : ""}"></i>`).join("")}</div>`;
 }
 function seatHTML(s, st) {
   const v = V(), p = s.p, res = S.ui.reveal?.res;
@@ -475,7 +487,7 @@ function renderGame() {
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   const turnSeat = seats.find((s) => !s.me && s.p.id === v.turnId && v.status === "bidding");
   pickLayout(); const T = L.table;
-  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${L === LAYOUTS.port ? "port" : ""} ${myTurn ? "myturn" : ""}" style="--mc:${me()?.colour || "#888"};width:${L.W}px;height:${L.H}px">
+  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${L === LAYOUTS.port ? "port" : ""} ${myTurn ? "myturn" : ""} ${v.players.length > 8 ? "crowd" : ""}" style="--mc:${me()?.colour || "#888"};width:${L.W}px;height:${L.H}px">
     <div class="table" style="left:${T[0]}px;top:${T[1]}px;width:${T[2]}px;height:${T[3]}px"></div>${turnSeat ? `<div class="spot" style="left:${turnSeat.x}px;top:${turnSeat.y}px;--c:${turnSeat.p.colour}"></div>` : ""}
     ${seats.map((s) => cupHTML(s, revealSt)).join("")}${centreHTML(revealSt)}
     ${seats.filter((s) => !s.me).map((s) => seatHTML(s, revealSt) + bubbleHTML(s)).join("")}
@@ -656,7 +668,7 @@ document.addEventListener("click", async (ev) => {
     case "copy": return navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + S.code).then(() => toast("Invite link copied – paste it in the Teams chat", true));
     case "leave": if (S.mode === "online" && S.v?.status === "bidding" && amIn() && !confirm("Leave the game? You'll be out.")) return; return leaveRoom();
     case "bots-": S.demo.bots = Math.max(1, S.demo.bots - 1); return render();
-    case "bots+": S.demo.bots = Math.min(7, S.demo.bots + 1); return render();
+    case "bots+": S.demo.bots = Math.min(11, S.demo.bots + 1); return render();
     case "demo": if (!needName()) return; return startDemo();
     case "create": {
       if (!needName()) return;
@@ -704,6 +716,8 @@ const ROSTER = [
   { name: "La Zorra", style: "Shrewd", p: E.PERSONALITIES.shrewd }, { name: "Pablo", style: "Steady", p: E.PERSONALITIES.steady },
   { name: "Rosa", style: "Bold", p: E.PERSONALITIES.bold }, { name: "Don Miguel", style: "Cautious", p: E.PERSONALITIES.cautious },
   { name: "Lucía", style: "Shrewd", p: E.PERSONALITIES.shrewd },
+  { name: "Tío Pepe", style: "Steady", p: E.PERSONALITIES.steady }, { name: "Marisol", style: "Bold", p: E.PERSONALITIES.bold },
+  { name: "Inés", style: "Cautious", p: E.PERSONALITIES.cautious }, { name: "Paco", style: "Shrewd", p: E.PERSONALITIES.shrewd },
 ];
 function startDemo() {
   clearTimeout(S.demo.timer); S.demo.liftTimers.forEach(clearTimeout);
@@ -721,7 +735,7 @@ function publishDemo() {
   setView({
     status: g.status, round: g.round, hostId: "me", meId: "me", turnId: g.turnId, starterId: g.starterId,
     bid: g.bid, history: g.history.map((h) => ({ ...h })), lastResult: g.lastResult, winnerId: g.winnerId,
-    totalDice: E.totalDiceOf(g), revealed: [...S.demo.revealed],
+    totalDice: E.totalDiceOf(g), revealed: [...S.demo.revealed], startDice: g.startDice,
     players: g.players.map((p) => ({ id: p.id, name: p.name, seat: p.seat, diceCount: p.diceCount, isBot: !!p.bot, style: p.style,
       animal: p.animal, colour: p.colour, dice: p.id === "me" || iAmOut ? [...p.dice] : [] })),
   });
@@ -787,7 +801,7 @@ async function refresh() {
     history: b.data.filter((x) => x.round === room.round).map((x) => ({ qty: x.qty, face: x.face, by: x.player_id })),
     lastResult: lr ? { id: lr.id, caller: lr.caller, bidder: lr.bidder, qty: lr.qty, face: lr.face, actual: lr.actual, loser: lr.loser,
       players: (lr.players || []).map((x) => ({ ...x, dice: [...x.dice].sort((a, c) => a - c) })) } : null,
-    winnerId: room.winner_id, revealed: room.revealed || [],
+    winnerId: room.winner_id, revealed: room.revealed || [], startDice: room.start_dice || 5,
     totalDice: p.data.reduce((a, x) => a + x.dice_count, 0),
     players: p.data.map((x, i) => ({ id: x.id, name: x.name, seat: room.status === "lobby" ? i : x.seat, diceCount: x.dice_count,
       animal: x.animal, colour: x.colour, dice: x.id === S.client || iAmOut ? [...x.dice].sort((a, c) => a - c) : [] })),

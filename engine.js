@@ -3,6 +3,7 @@
 // back from 1s = double + 1, Dudo loser loses a die and starts the next round.
 
 export const START_DICE = 5;
+export const startDiceFor = (n) => (n <= 6 ? 5 : n <= 9 ? 4 : 3);
 
 export const rollDice = (n, rng = Math.random) => Array.from({ length: n }, () => 1 + Math.floor(rng() * 6));
 
@@ -125,7 +126,8 @@ export function createLocalGame(players, rng = Math.random) {
   // players: [{ id, name, bot?: personality }]
   const g = {
     status: "bidding", round: 0,
-    players: players.map((p, i) => ({ ...p, seat: i, diceCount: START_DICE, dice: [] })),
+    startDice: startDiceFor(players.length),
+    players: players.map((p, i) => ({ ...p, seat: i, diceCount: startDiceFor(players.length), dice: [] })),
     turnId: null, starterId: players[Math.floor(rng() * players.length)].id,
     bid: null, history: [], lastResult: null, winnerId: null,
   };

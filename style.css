@@ -559,3 +559,11 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 .stage .panelpop.rules li + li { margin-top: 6px; }
 .stage .hero-me .kit .cup { margin: 0 6px 0 0; display: inline-block; }
 .stage.port .homebtns { bottom: 330px; }
+/* always centred in the visible window, never cut off */
+.stagewrap { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+body:has(.stagewrap) { overflow: hidden; }
+/* big tables (9-12 players) */
+.stage.crowd .pod { transform: translate(-50%, -52px) scale(.8); }
+.stage.crowd .pod.me { transform: translate(-50%, -64px); }
+.stage.crowd .cupspot .cup { width: 44px; height: 50px; }
+.stage.crowd .pile .die { width: 24px; height: 24px; }
