@@ -517,3 +517,6 @@ details ul { padding-left: 18px; margin: 8px 0 0; color: var(--muted); font-size
 /* gentler dice drop */
 @keyframes hopIn { 0% { transform: none; opacity: 1; } 45% { transform: translateY(-18px) rotate(60deg) scale(.85); opacity: 1; } 100% { transform: translateY(-8px) rotate(140deg) scale(.3); opacity: 0; } }
 .stage .pickup .loose span.in { animation: hopIn .3s cubic-bezier(.3,.6,.4,1) forwards !important; }
+/* bid number sits centred between − and + */
+.stage .dock .qty { display: grid; grid-template-columns: 56px 110px 56px; justify-content: center; align-items: center; gap: 12px; }
+.stage .dock .qty span { min-width: 0; text-align: center; display: block; }
