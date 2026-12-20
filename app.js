@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=53";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=53";
+import * as E from "./engine.js?v=54";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=54";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=53`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=54`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -690,7 +690,10 @@ document.addEventListener("pointerdown", (e) => {
     if (S.ui.inCup?.round !== S.v.round) S.ui.inCup = { round: S.v.round, set: [] };
     const full = S.ui.inCup.set.length >= n;
     box.classList.add("held"); box.classList.toggle("scooped", full);
-    S.ui.drag = { el: g, box, n, x0: e.clientX, y0: e.clientY, lastX: e.clientX, dir: 0, travel: 0, energy: 0, lastBeat: 0, tilt: full ? 0 : 70, phase: full ? "shake" : "scoop" };
+    // where each loose die actually sits, measured from the screen (the layout changes with how many dice you have)
+    const k0 = (document.getElementById("stage")?.getBoundingClientRect().width || L.W) / L.W, gr = g.getBoundingClientRect(), gx = gr.left + gr.width / 2;
+    const dieX = [...box.querySelectorAll(".loose span")].map((sp) => { const r = sp.getBoundingClientRect(); return (r.left + r.width / 2 - gx) / k0; });
+    S.ui.drag = { el: g, box, n, dieX, x0: e.clientX, y0: e.clientY, lastX: e.clientX, dir: 0, travel: 0, energy: 0, lastBeat: 0, tilt: full ? 0 : 70, phase: full ? "shake" : "scoop" };
     moveCup(S.ui.drag, 0, 0, 0);
   }
 });
@@ -715,8 +718,8 @@ document.addEventListener("pointermove", (e) => {
     if (Math.abs(vx) > 0.5) D.tilt += ((vx > 0 ? 75 : -75) - D.tilt) * 0.35; // lean the mouth the way you're moving
     moveCup(D, dx, dy + 24, D.tilt);
     const spans = D.box.querySelectorAll(".loose span");
-    DIE_X.forEach((x, i) => {
-      if (i >= D.n || S.ui.inCup.set.includes(i) || Math.abs((D.cur?.x ?? dx) - x) > 50) return;
+    (D.dieX?.length ? D.dieX : DIE_X).forEach((x, i) => {
+      if (i >= D.n || S.ui.inCup.set.includes(i) || Math.abs((D.cur?.x ?? dx) - x) > 60) return;
       S.ui.inCup.set.push(i); spans[i]?.classList.add("in"); SFX.clink();
     });
     if (S.ui.inCup.set.length >= D.n) { D.phase = "shake"; D.box.classList.add("scooped"); D.travel = 0; D.dir = 0; SFX.clink(); }
