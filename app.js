@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=41";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=41";
+import * as E from "./engine.js?v=42";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=42";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -88,8 +88,8 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
   } catch {}
 }
 let clipsAsked = false;
-const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=41`)); }
+const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose"];
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=42`)); }
 const LOOPS = { ambience: 0.06, music: 0.14 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -167,7 +167,7 @@ const SFX = {
   dudo: (caller) => { if (!playClip("slap", 0.9)) return beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]); playClip(voiceFor(caller), 1, { delay: 0.05 }); playClip("sting", 0.45, { delay: 0.75 }); },
   lift: (vol = 0.8) => playClip("lift", vol, { rate: 0.92 + Math.random() * 0.16 }) || beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
   good: () => playClip("win", 0.6) || beep([[523, 0.1], [659, 0.1], [784, 0.2]]),
-  bad: () => beep([[392, 0.15], [311, 0.3]]),
+  bad: () => playClip("lose", 0.6) || beep([[392, 0.15], [311, 0.3]]),
   gameWin: () => playClip("gamewin", 0.7) || beep([[523, 0.12], [659, 0.12], [784, 0.12], [1046, 0.3]]),
   count: (i) => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.8, { rate: Math.pow(2, Math.min(i, 12) / 24) }) || beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
   rattle: () => noise(0.5),
