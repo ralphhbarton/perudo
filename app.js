@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=37";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=37";
+import * as E from "./engine.js?v=38";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=38";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -73,7 +73,7 @@ function loadClip(name, url) {
   fetch(url).then((r) => r.arrayBuffer()).then((ab) => {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     return actx.decodeAudioData(ab);
-  }).then((b) => { CLIPS[name] = b; }).catch(() => {});
+  }).then((b) => { CLIPS[name] = b; if (name === "ambience") syncAmbience(); }).catch(() => {});
 }
 function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly faded at both ends
   if (S.muted) return;
@@ -87,8 +87,23 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
   } catch {}
 }
 let clipsAsked = false;
-const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=37`)); }
+const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience"];
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=38`)); }
+let amb = null;
+function syncAmbience() { // quiet tavern loop while at a table, off on the menu or when muted
+  const want = !!(S.mode && !S.muted && CLIPS.ambience);
+  try {
+    if (want && !amb) {
+      if (actx.state === "suspended") actx.resume();
+      const src = actx.createBufferSource(), g = actx.createGain(), now = actx.currentTime;
+      src.buffer = CLIPS.ambience; src.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.22, now + 2.5);
+      src.connect(g).connect(actx.destination); src.start(); amb = { src, g };
+    } else if (!want && amb) {
+      const { src, g } = amb, now = actx.currentTime; amb = null;
+      g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now); g.gain.linearRampToValueAtTime(0, now + 0.6); src.stop(now + 0.7);
+    }
+  } catch {}
+}
 function playClip(name, vol = 1, { rate = 1, delay = 0 } = {}) { // returns false if the clip isn't loaded yet
   const buf = CLIPS[name]; if (!buf) return false; if (S.muted) return true;
   try {
@@ -139,7 +154,7 @@ function beep(notes) {
 }
 const SFX = {
   turn: () => playClip("turn", 0.7) || beep([[660, 0.12], [880, 0.18]]),
-  bid: () => beep([[520, 0.06, "triangle"]]),
+  bid: () => playClip("chip", 0.8, { rate: 0.9 + Math.random() * 0.25 }) || beep([[520, 0.06, "triangle"]]),
   dudo: (caller) => { if (!playClip("slap", 0.9)) return beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]); playClip(voiceFor(caller), 1, { delay: 0.05 }); playClip("sting", 0.45, { delay: 0.75 }); },
   lift: (vol = 0.8) => playClip("lift", vol, { rate: 0.92 + Math.random() * 0.16 }) || beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
   good: () => playClip("win", 0.6) || beep([[523, 0.1], [659, 0.1], [784, 0.2]]),
@@ -150,7 +165,10 @@ const SFX = {
   rattleHit: () => noise(0.13),
   slam: () => playClip("slam", 0.9) || (beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]), noise(0.07)),
   clink: () => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.45, { rate: 1.1 + Math.random() * 0.2 }) || beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
-  ready: () => beep([[988, 0.08], [1319, 0.14]]),
+  ready: () => playClip("ready", 0.8) || beep([[988, 0.08], [1319, 0.14]]),
+  made: () => playClip("made", 0.55) || beep([[1319, 0.12, "triangle"]]),
+  out: () => playClip("out", 0.8),
+  join: () => playClip("join", 0.7) || beep([[784, 0.08], [1046, 0.1]]),
 };
 
 // ---------------------------------------------------------------- view helpers
@@ -168,11 +186,12 @@ function resetRoundUI() {
 function setView(v) {
   const prev = S.v; S.v = v;
   const hk = v.bid ? `${v.round}-${v.bid.qty}-${v.bid.face}-${v.bid.by}` : null;
-  if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); setTimeout(render, 4600); }
+  if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev) SFX.bid(); setTimeout(render, 4600); }
   const r = v.lastResult, rk = r ? (r.id || `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}`) : null;
   if (prev && v.status === "bidding" && (prev.status === "finished" || prev.status === "lobby" || v.round < prev.round)) resetRoundUI();
   if ((v.status === "bidding" || !r) && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); clearTimeout(S.ui.liftAllT); }
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
+  if (prev && S.mode === "online" && (v.status === "lobby" || v.status === "finished") && v.players.length > prev.players.length) SFX.join();
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   if (v.status === "bidding" && v.history.length === 0 && S.ui.rattledRound !== v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || "")) { S.ui.rattledRound = v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || ""); S.ui.roundAt = Date.now(); if (prev) SFX.rattle(); }
   if (myTurn && S.ui.turnSeen !== `${v.round}-${v.history.length}`) { S.ui.turnSeen = `${v.round}-${v.history.length}`; if (prev) SFX.turn(); }
@@ -196,9 +215,10 @@ function startReveal(key, res) {
     const sig = `${st.stage}-${st.lifted.length}`;
     if (sig !== S.ui.reveal.sig) {
       const prevLifted = +(S.ui.reveal.sig.split("-")[1] || 0);
-      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) setTimeout(() => SFX.count(i), T_FLY - 150 + (i - (S.ui.reveal.ticked || 0)) * T_GAP); S.ui.reveal.ticked = c; }
+      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) { const at = T_FLY - 150 + (i - (S.ui.reveal.ticked || 0)) * T_GAP; setTimeout(() => SFX.count(i), at); if (i + 1 === res.qty) setTimeout(SFX.made, at + 90); } S.ui.reveal.ticked = c; }
       if (st.stage === "verdict" && !S.ui.reveal.sounded) {
         S.ui.reveal.sounded = true; res.loser === S.v?.meId ? SFX.bad() : SFX.good();
+        if (pById(res.loser)?.diceCount === 0) setTimeout(SFX.out, 900);
         if (S.mode === "demo") demoEmotes(res);
       }
       S.ui.reveal.sig = sig; render();
@@ -269,6 +289,7 @@ window.addEventListener("resize", () => { const was = L; pickLayout(); if (was !
 
 // ---------------------------------------------------------------- render
 function render() {
+  syncAmbience();
   renderTop();
   if (!S.mode) { S.ui.view = "home"; return renderHome(); }
   const v = V();
@@ -719,7 +740,7 @@ document.addEventListener("click", async (ev) => {
     case "next": return act.next();
     case "again": return act.again();
     case "start": return act.start();
-    case "sound": S.muted = !S.muted; store.set("perudo_muted", S.muted); return renderTop();
+    case "sound": S.muted = !S.muted; store.set("perudo_muted", S.muted); syncAmbience(); render(); return renderTop();
     case "odds": S.odds = b.checked; store.set("perudo_odds", S.odds); return render();
     case "copy": return navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + S.code).then(() => toast("Invite link copied – paste it in the Teams chat", true));
     case "leave": if (S.mode === "online" && S.v?.status === "bidding" && amIn() && !confirm("Leave the game? You'll be out.")) return; return leaveRoom();
