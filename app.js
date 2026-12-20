@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=63";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=63";
+import * as E from "./engine.js?v=64";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=64";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=63`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=64`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -514,7 +514,8 @@ function cupHTML(s, st) {
     const rp = res.players.find((x) => x.id === p.id); if (!rp) return "";
     if (st.lifted.includes(p.id)) {
       const rest = rp.dice.filter((d) => !matches(d, res));
-      return rest.length ? `<div class="pile" style="${pos}">${rest.map((d) => die(d, 30, p.colour)).join("")}</div>` : "";
+      const pAge = Date.now() - (S.ui.reveal?.liftedAt?.[p.id] || 0); // pop out one after another as the cup comes up, and don't replay on a redraw
+      return rest.length ? `<div class="pile" style="${pos}">${rest.map((d, j) => `<span class="pd" style="animation-delay:${250 + j * 120 - pAge}ms">${die(d, 30, p.colour)}</span>`).join("")}</div>` : "";
     }
     return `<div class="cupspot ${st.stage === "open" ? "wobble" : ""}" style="${pos}">${cup(p.colour)}</div>`;
   }

@@ -648,3 +648,13 @@ body:has(.stagewrap) { overflow: hidden; }
 /* dice left on the felt after a reveal: no dark box round them, just a soft shadow like real dice */
 .stage .pile { background: none; padding: 0; gap: 5px; }
 .stage .pile .die { filter: drop-shadow(0 4px 4px rgba(0,0,0,.45)); overflow: visible; }
+/* revealed dice appear one at a time instead of all at once */
+.stage .pile .pd { display: inline-flex; animation: pilePop .32s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes pilePop { from { transform: translateY(6px) scale(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+/* counted dice stay hidden until it's their turn, pop up at the player's seat, then fly to the middle */
+@keyframes flyin {
+  0%   { transform: translate(var(--dx), var(--dy)) scale(.2) rotate(-25deg); opacity: 0; }
+  12%  { transform: translate(var(--dx), var(--dy)) scale(1.3) rotate(-20deg); opacity: 1; }
+  75%  { transform: translate(0, -10px) scale(1.1) rotate(4deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
