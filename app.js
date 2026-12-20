@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=54";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=54";
+import * as E from "./engine.js?v=61";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=61";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=54`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=61`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -261,6 +261,9 @@ function setView(v) {
   const r = v.lastResult, rk = r ? (r.id || `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}`) : null;
   const newGame = v.status === "bidding" && (prev ? (prev.status === "finished" || prev.status === "lobby" || v.round < prev.round) : v.round <= 1 && v.history.length === 0);
   if (newGame) { if (prev) resetRoundUI(); SFX.start(); }
+  // remember the order people are knocked out, for the podium at the end
+  if (newGame || !S.ui.outOrder) S.ui.outOrder = [];
+  if (prev) for (const p of v.players) { const q = prev.players.find((x) => x.id === p.id); if (q && q.diceCount > 0 && p.diceCount === 0 && !S.ui.outOrder.includes(p.id)) S.ui.outOrder.push(p.id); }
   if ((v.status === "bidding" || !r) && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); clearTimeout(S.ui.liftAllT); }
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   if (prev && S.mode === "online" && (v.status === "lobby" || v.status === "finished") && v.players.length > prev.players.length) SFX.join();
@@ -302,14 +305,29 @@ function startReveal(key, res) {
     if (st.stage === "done") { clearInterval(S.ui.revealTimer); if (S.v?.status === "finished" && S.ui.fanfareFor !== key) { S.ui.fanfareFor = key; SFX.gameWin(); } render(); if (S.mode === "demo") demoTick(); else onlineAutoNext(); }
   }, 80);
 }
+// cups lift one at a time, in the order people pressed: if two go at once, the second waits its turn
+const LIFT_SHOW = 900, LIFT_PAUSE = 700;
+function shownLifts(R) {
+  R.shown ||= []; R.liftedAt ||= {}; R.nextAt ||= 0;
+  const ids = R.res.players.map((p) => p.id), raw = (S.v.revealed || []).filter((id) => ids.includes(id));
+  const next = raw.find((id) => !R.shown.includes(id));
+  if (next && Date.now() >= R.nextAt && Date.now() - R.start >= T_CALL) {
+    R.shown.push(next); R.liftedAt[next] = Date.now();
+    const n = R.res.players.find((p) => p.id === next).dice.filter((d) => matches(d, R.res)).length;
+    const f = Math.max(0.55, Math.min(1, 6 / ids.length)); // big tables keep moving
+    R.nextAt = Date.now() + (LIFT_SHOW + LIFT_PAUSE) * f + (n ? FLY_DUR + (n - 1) * T_GAP : 0);
+  }
+  return R.shown;
+}
 function countNow() {
   const R = S.ui.reveal; if (!R || !S.v) return 0;
-  return R.res.players.filter((p) => (S.v.revealed || []).includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, R.res)).length, 0);
+  const shown = shownLifts(R);
+  return R.res.players.filter((p) => shown.includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, R.res)).length, 0);
 }
 function revealState() {
   const R = S.ui.reveal; if (!R || !S.v) return null;
-  const ids = R.res.players.map((p) => p.id), lifted = ids.filter((id) => (S.v.revealed || []).includes(id));
-  const t = Date.now() - R.start;
+  const ids = R.res.players.map((p) => p.id), t = Date.now() - R.start;
+  const lifted = t < T_CALL ? [] : [...shownLifts(R)];
   if (t < T_CALL) return { stage: "call", lifted: [], t };
   const counted = R.res.players.filter((p) => lifted.includes(p.id)).reduce((a, p) => a + p.dice.filter((d) => matches(d, R.res)).length, 0);
   // the bid is made as soon as enough dice are showing; a short count waits for every cup
@@ -503,7 +521,10 @@ function cupHTML(s, st) {
   if (p.diceCount === 0 || v.status === "finished") return "";
   const pk = peeking(p.id);
   const shake = v.status === "bidding" && v.history.length === 0 && Date.now() - S.ui.roundAt < 1200;
-  return `<div data-pid="${p.id}" class="cupspot ${pk ? "peek" : ""} ${shake ? "shake" : ""} ${p.diceCount === 1 && v.status === "bidding" ? "last" : ""}" style="${pos};--sd:${(p.seat % 8) * 70}ms">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
+  // a peek tips the cup up on the side facing whoever owns it
+  const ddx = s.x - s.cx, ddy = s.y - s.cy, dl = Math.hypot(ddx, ddy) || 1, ux = ddx / dl, uy = ddy / dl;
+  const tip = `--pr:${(26 * ux).toFixed(1)}deg;--po:${(50 - 34 * ux).toFixed(0)}%;--pt:${(10 * ux).toFixed(1)}px;--ps:${(1 - 0.22 * Math.max(0, -uy)).toFixed(2)}`;
+  return `<div data-pid="${p.id}" class="cupspot ${pk ? "peek" : ""} ${shake ? "shake" : ""} ${p.diceCount === 1 && v.status === "bidding" ? "last" : ""}" style="${pos};${tip};--sd:${(p.seat % 8) * 70}ms">${pk ? `<span class="peektag" style="--c:${p.colour}">${EYE} peeking</span>` : ""}${cup(p.colour)}</div>`;
 }
 const SHAKE = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 8c2-2 4-2 6 0M3 16c2 2 4 2 6 0M15 8c2-2 4-2 6 0M15 16c2 2 4 2 6 0"/></svg>`;
 const EYE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -516,7 +537,13 @@ function centreHTML(st) {
   }
   if (v.status === "finished" && (!st || st.stage === "done")) {
     const w = pById(v.winnerId) || { animal: "fox", colour: "#888" };
-    return `<div class="centre" style="${cpos()}"><div class="winner" style="--c:${w.colour}">${faceHTML(w, "happy")}</div><div class="words">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div></div>`;
+    // 2nd and 3rd: the last two knocked out (anyone we missed goes after, in table order)
+    const known = [...(S.ui.outOrder || [])].reverse().filter((id) => id !== v.winnerId && pById(id));
+    const rest = v.players.filter((p) => p.id !== v.winnerId && !known.includes(p.id)).map((p) => p.id);
+    const [second, third] = [...known, ...rest].map(pById);
+    const place = (p, n) => p ? `<div class="place p${n}" style="--c:${p.colour}">${faceHTML(p, "")}<div class="pname">${p.id === v.meId ? "You" : esc(p.name)}</div><div class="plinth" style="color:${contrastInk(p.colour)}">${n}</div></div>` : "";
+    return `<div class="centre" style="${cpos()}"><div class="podium">${place(second, 2)}<div class="place p1 winner" style="--c:${w.colour}">${faceHTML(w, "happy")}<div class="plinth" style="color:${contrastInk(w.colour)}">1</div></div>${place(third, 3)}</div>
+      <div class="words">${v.winnerId === v.meId ? "You win!" : `${nm(v.winnerId)} wins!`}</div></div>`;
   }
   if (st) {
     const res = S.ui.reveal.res, order = res.players.map((p) => p.id);
@@ -532,10 +559,14 @@ function centreHTML(st) {
       for (const d of p.dice) if (matches(d, res)) slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from, fresh, k: k++ });
     }
     const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
-    const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40;
-    const row = Array.from({ length: n }, (_, i) => slots[i] ? `<span class="slotwrap ${slots[i].fresh ? "fly" : ""}" data-fx="${slots[i].from[0]}" data-fy="${slots[i].from[1]}" style="--dl:${slots[i].k * T_GAP}ms">${die(slots[i].d, sz, slots[i].c, "slotdie")}</span>` : `<span class="slot ${i >= res.qty ? "extra" : ""} ${short && i === slots.length ? "miss" : ""} ${!verdict && i === res.qty - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
+    const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40, q = res.qty;
+    const dieAt = (sl, cls = "") => `<span class="slotwrap ${cls} ${sl.fresh ? "fly" : ""}" data-fx="${sl.from[0]}" data-fy="${sl.from[1]}" style="--dl:${sl.k * T_GAP}ms">${die(sl.d, sz, sl.c, "slotdie")}</span>`;
+    // the bid's dice fill its box; anything beyond the bid lands outside it, marked +N
+    const row = Array.from({ length: q }, (_, i) => slots[i] ? dieAt(slots[i]) : `<span class="slot ${short && i >= slots.length ? "miss" : ""} ${!verdict && i === q - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
+    const extra = slots.slice(q);
+    const extras = extra.length ? `<div class="extras"><span class="plus">+${extra.length}</span>${extra.map((sl) => dieAt(sl, "extra")).join("")}</div>` : "";
     return `<div class="centre" style="${cpos()}"><div class="words ${short ? "short" : made ? "made" : ""}">${bidText(res.qty, res.face)}</div>
-      <div class="slots ${made ? "made" : ""}" style="${made ? `animation-delay:-${Date.now() - (R.madeAt ||= Date.now())}ms` : ""}">${row}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(n, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / res.qty)}%" class="${short ? "short" : ""}"></div></div>
+      <div class="slotrow"><div class="slots ${made ? "made" : short ? "short" : ""}" style="${made ? `animation-delay:-${Date.now() - (R.madeAt ||= Date.now())}ms` : ""}">${row}</div>${extras}</div><div class="bar ${made ? "made" : ""}" style="width:${Math.min(q, 16) * (sz + 6) + 14}px"><div style="width:${Math.min(100, (100 * slots.length) / q)}%" class="${short ? "short" : ""}"></div></div>
       ${made ? `<div class="tick" style="animation-delay:-${Date.now() - (R.madeAt ||= Date.now())}ms">✓</div>` : ""}</div>${verdict ? winnerPop(res) : ""}`;
   }
   if (!v.bid) return "";
@@ -569,7 +600,7 @@ function meHTML(s, st) {
     const rp = res.players.find((x) => x.id === m.id), lifted = st.lifted.includes(m.id);
     const dice = lifted ? rp.dice.map((d) => (matches(d, res) ? 0 : d)) : rp.dice;
     row = `<div class="mydice">${dice.map((d) => d ? die(d, 68, m.colour, "", d === 1 && !lifted) : `<span class="gap"></span>`).join("")}</div>`;
-    if (!lifted && st.stage === "open") under = btn("Reveal your dice", "lift", "green");
+    if (!lifted && st.stage === "open" && !(v.revealed || []).includes(m.id)) under = btn("Reveal your dice", "lift", "green");
     else if (st.stage === "open" && S.mode === "online" && v.hostId === v.meId && st.t > 8000) under = btn("Reveal all dice", "liftall", "green");
     if (st.stage === "done" && v.status === "reveal") under = btn("Next round", "next", "orange");
   } else if (v.status === "reveal" && (!st || st.stage === "done")) {
@@ -642,7 +673,7 @@ function renderGame() {
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   const turnSeat = seats.find((s) => !s.me && s.p.id === v.turnId && v.status === "bidding");
   pickLayout(); const T = L.table;
-  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${L === LAYOUTS.port ? "port" : ""} ${myTurn ? "myturn" : ""} ${v.players.length > 8 ? "crowd" : ""}" style="--mc:${me()?.colour || "#888"};width:${L.W}px;height:${L.H}px">
+  app.innerHTML = `${SVG_DEFS}<div class="stagewrap"><div id="stage" class="stage ${L === LAYOUTS.port ? "port" : ""} ${myTurn ? "myturn" : ""} ${v.players.length > 8 ? "crowd" : ""} ${v.status === "finished" && (!revealState() || revealState().stage === "done") ? "podiumview" : ""}" style="--mc:${me()?.colour || "#888"};width:${L.W}px;height:${L.H}px">
     <div class="table" style="left:${T[0]}px;top:${T[1]}px;width:${T[2]}px;height:${T[3]}px"></div>${turnSeat ? `<div class="spot" style="left:${turnSeat.x}px;top:${turnSeat.y}px;--c:${turnSeat.p.colour}"></div>` : ""}
     ${seats.map((s) => cupHTML(s, revealSt)).join("")}${centreHTML(revealSt)}
     ${seats.filter((s) => !s.me).map((s) => seatHTML(s, revealSt) + bubbleHTML(s)).join("")}

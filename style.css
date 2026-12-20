@@ -590,3 +590,35 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .slotwrap.fly.go { animation-duration: 1s; }
 .stage .cupspot .cup { transition-duration: .85s; }
 .stage .winpop { animation: winIn .7s cubic-bezier(.34,1.56,.64,1) both, fadeout 4.2s forwards; }
+/* end-of-game podium */
+.stage .podium { display: flex; align-items: flex-end; justify-content: center; gap: 26px; margin-bottom: 10px; }
+.stage .place { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: winIn .6s cubic-bezier(.34,1.56,.64,1) both; }
+.stage .place.p2 { animation-delay: .35s; } .stage .place.p3 { animation-delay: .6s; }
+.stage .place .face { width: 84px; height: 84px; box-shadow: 0 0 0 4px var(--c), 0 10px 24px rgba(0,0,0,.5); }
+.stage .place.p1 .face { width: 140px; height: 140px; margin: 0; box-shadow: 0 0 0 6px var(--c), 0 0 50px var(--c); }
+.stage .place .pname { font: 700 15px Inter, sans-serif; color: #fbf5e8; background: #120d0a; padding: 3px 10px; border-radius: 8px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage .plinth { width: 96px; display: flex; align-items: center; justify-content: center; border-radius: 12px 12px 4px 4px; color: #120d0a;
+  font: 800 26px "Bricolage Grotesque", Inter, sans-serif; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 85%, #fff), var(--c)); box-shadow: 0 10px 20px rgba(0,0,0,.45); }
+.stage .place.p1 .plinth { width: 150px; height: 64px; font-size: 34px; }
+.stage .place.p2 .plinth { height: 42px; }
+.stage .place.p3 .plinth { height: 28px; font-size: 20px; }
+/* peek: tip up towards the owner's seat */
+.stage .cupspot .cup { transform-origin: var(--po, 30%) 100%; }
+.stage .cupspot.peek .cup { transform: translate(var(--pt, 0px), -14px) rotate(var(--pr, -22deg)) scaleY(var(--ps, 1)); }
+/* dice beyond the bid sit outside its box */
+.stage .slotrow { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; }
+.stage .slotrow .slots { margin-top: 0; }
+.stage .extras { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 16px; border: 2px dashed rgba(255,255,255,.28); }
+.stage .extras .plus { font: 800 22px "Bricolage Grotesque", Inter, sans-serif; color: #ffd23f; margin-right: 2px; }
+.stage .extras .slotdie { opacity: .85; }
+/* dice sit inside the cup's mouth while you shake, not perched on top */
+.stage .rim { top: 17px; z-index: 3; gap: 3px; }
+.stage .rim span .die { filter: brightness(.82); }
+/* labels and arrow ride on the cup, so hide them while it flips over */
+.stage .upcup.slamming .guide, .stage .upcup.slamming .letgo, .stage .upcup.slamming .rim { display: none !important; }
+/* end screen: the podium shows everyone, so the seats round the table step back */
+.stage.podiumview .pod:not(.me), .stage.podiumview .bubble { opacity: 0; transition: opacity .4s; pointer-events: none; }
+.stage.podiumview .centre { top: 400px !important; }
+.stage.port.podiumview .centre { top: 560px !important; }
+.stage .slots.short { box-shadow: 0 0 0 3px rgba(229,56,59,.7), 0 0 30px rgba(229,56,59,.35); background: rgba(60,12,12,.45); }
+.stage .slot.miss { border-color: #ff6b5e; background: rgba(229,56,59,.25); }
