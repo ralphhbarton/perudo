@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=33";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=33";
+import * as E from "./engine.js?v=34";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=34";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -67,14 +67,25 @@ const faceHTML = (p, mood = "", cls = "") => `<div class="face ${cls}" style="--
 
 // ---------------------------------------------------------------- sound (quiet, mutable)
 let actx;
-function noise(dur) { // dice rattling in a cup: a few short bursts of filtered noise
+function noise(dur) { // dice rattling in a cup: wooden clacks over a low cup rumble
   if (S.muted) return;
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    const buf = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) { const t = i / actx.sampleRate; d[i] = (Math.random() * 2 - 1) * (Math.sin(t * 42) > 0.2 ? 0.6 : 0.05) * (1 - t / dur); }
-    const src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
-    f.type = "bandpass"; f.frequency.value = 2400; g.gain.value = 0.12; src.buffer = buf; src.connect(f).connect(g).connect(actx.destination); src.start();
+    const sr = actx.sampleRate, n = Math.floor(sr * dur), buf = actx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    let b = 0; // cup body: soft brown noise that swells and fades
+    for (let i = 0; i < n; i++) { const t = i / n; b = (b + (Math.random() * 2 - 1) * 0.04) * 0.985; d[i] = b * 2.2 * Math.sin(Math.PI * Math.min(1, t * 1.4)) * (1 - t * 0.5); }
+    const hits = Math.max(3, Math.round(dur * 34)); // dice knocking into each other and the cup wall
+    for (let h = 0; h < hits; h++) {
+      const at = Math.floor(Math.random() * (n - sr * 0.03)), f = 700 + Math.random() * 1500, f2 = f * (2.3 + Math.random() * 0.6);
+      const amp = 0.25 + Math.random() * 0.45, len = Math.floor(sr * 0.028);
+      for (let i = 0; i < len; i++) {
+        const t = i / sr, env = Math.exp(-t * 170);
+        d[at + i] += amp * env * (0.7 * Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(2 * Math.PI * f2 * t) + (i < sr * 0.002 ? (Math.random() * 2 - 1) * 0.8 : 0));
+      }
+    }
+    const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), low = actx.createBiquadFilter(), g = actx.createGain();
+    lp.type = "lowpass"; lp.frequency.value = 3800; low.type = "lowshelf"; low.frequency.value = 300; low.gain.value = 6; g.gain.value = 0.32;
+    src.buffer = buf; src.connect(low).connect(lp).connect(g).connect(actx.destination); src.start();
   } catch {}
 }
 function beep(notes) {
@@ -97,7 +108,7 @@ const SFX = {
   count: (i) => beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
   rattle: () => noise(0.5),
   rattleHit: () => noise(0.13),
-  slam: () => beep([[90, 0.12, "square"], [60, 0.2, "sine"]]),
+  slam: () => { beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]); noise(0.07); },
   clink: () => beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
   ready: () => beep([[988, 0.08], [1319, 0.14]]),
 };
