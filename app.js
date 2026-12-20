@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=39";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=39";
+import * as E from "./engine.js?v=40";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=40";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -88,7 +88,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=39`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=40`)); }
 let amb = null;
 function syncAmbience() { // quiet tavern loop while at a table, off on the menu or when muted
   const want = !!(S.mode && !S.muted && CLIPS.ambience);
@@ -96,7 +96,7 @@ function syncAmbience() { // quiet tavern loop while at a table, off on the menu
     if (want && !amb) {
       if (actx.state === "suspended") actx.resume();
       const src = actx.createBufferSource(), g = actx.createGain(), now = actx.currentTime;
-      src.buffer = CLIPS.ambience; src.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.22, now + 2.5);
+      src.buffer = CLIPS.ambience; src.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(0.06, now + 2.5);
       src.connect(g).connect(actx.destination); src.start(); amb = { src, g };
     } else if (!want && amb) {
       const { src, g } = amb, now = actx.currentTime; amb = null;
