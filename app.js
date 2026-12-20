@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=30";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=30";
+import * as E from "./engine.js?v=31";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=31";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -111,12 +111,16 @@ const colourOf = (id) => pById(id)?.colour ?? "#888";
 const amIn = () => (me()?.diceCount ?? 0) > 0;
 const matches = (d, res) => d === res.face || (res.face !== 1 && d === 1);
 
+function resetRoundUI() {
+  Object.assign(S.ui, { shakenRound: null, inCup: null, looseFor: null, sel: null, selKey: null, turnSeen: null, rattledRound: null });
+}
 function setView(v) {
   const prev = S.v; S.v = v;
   const hk = v.bid ? `${v.round}-${v.bid.qty}-${v.bid.face}-${v.bid.by}` : null;
   if (hk && hk !== S.ui.bidKey) { S.ui.bidKey = hk; S.ui.bidAt = Date.now(); if (prev && v.bid.by !== v.meId) SFX.bid(); setTimeout(render, 4600); }
   const r = v.lastResult, rk = r ? (r.id || `${v.round}-${r.caller}-${r.qty}-${r.face}-${r.actual}`) : null;
-  if (v.status === "bidding" && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); }
+  if (prev && v.status === "bidding" && (prev.status === "finished" || prev.status === "lobby" || v.round < prev.round)) resetRoundUI();
+  if ((v.status === "bidding" || !r) && S.ui.reveal) { S.ui.reveal = null; clearInterval(S.ui.revealTimer); clearTimeout(S.ui.liftAllT); }
   if (r && (v.status === "reveal" || v.status === "finished") && rk !== S.ui.revealKey) startReveal(rk, r);
   const myTurn = v.status === "bidding" && v.turnId === v.meId;
   if (v.status === "bidding" && v.history.length === 0 && S.ui.rattledRound !== v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || "")) { S.ui.rattledRound = v.round + "-" + (v.lastResult?.id || v.lastResult?.actual || ""); S.ui.roundAt = Date.now(); if (prev) SFX.rattle(); }
@@ -130,7 +134,7 @@ function setView(v) {
 const T_CALL = 1300, T_VERDICT = 3400, T_FLY = 1100, T_GAP = 220;
 function startReveal(key, res) {
   clearTimeout(S.ui.liftAllT);
-  if (S.mode === "online" && S.v?.hostId === S.v?.meId) S.ui.liftAllT = setTimeout(() => { const st = revealState(); if (st?.stage === "open") rpc("reveal_all", {}); }, 20000);
+  if (S.mode === "online" && S.v?.hostId === S.v?.meId) S.ui.liftAllT = setTimeout(() => { const st = revealState(); if (S.ui.revealKey === key && st?.stage === "open") rpc("reveal_all", {}); }, 20000);
   const stg = document.getElementById("stage"); if (stg) { stg.classList.remove("slam"); void stg.offsetWidth; stg.classList.add("slam"); }
   S.ui.revealKey = key; S.ui.reveal = { res, start: Date.now(), verdictAt: null, sig: "" };
   SFX.dudo();
@@ -703,10 +707,10 @@ async function leaveRoom() {
   leave();
 }
 function leave() {
-  clearTimeout(S.demo.timer); S.demo.liftTimers.forEach(clearTimeout); clearInterval(S.ui.revealTimer);
+  clearTimeout(S.demo.timer); S.demo.liftTimers.forEach(clearTimeout); clearInterval(S.ui.revealTimer); clearTimeout(S.ui.liftAllT); resetRoundUI();
   if (S.online.channel) sb.removeChannel(S.online.channel);
   S.mode = null; S.v = null; S.code = null; S.online = { sig: null, channel: null, live: false };
-  S.ui = { ...S.ui, reveal: null, revealKey: null, bidKey: null, selKey: null, view: null };
+  S.ui = { ...S.ui, reveal: null, revealKey: null, bidKey: null, selKey: null, view: null }; resetRoundUI();
   document.title = "Perudo"; history.replaceState(null, "", location.pathname); render();
 }
 
