@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=44";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=44";
+import * as E from "./engine.js?v=45";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=45";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -88,9 +88,9 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
   } catch {}
 }
 let clipsAsked = false;
-const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=44`)); }
-const LOOPS = { ambience: 0.06, music: 0.14 }, loops = {};
+const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop"];
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=45`)); }
+const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
     const want = !!(S.mode && !S.muted && CLIPS[name] && !(name === "music" && S.noMusic));
@@ -98,7 +98,7 @@ function syncAmbience() { // tavern chatter and music, looping quietly while at 
       if (want && !loops[name]) {
         if (actx.state === "suspended") actx.resume();
         const src = actx.createBufferSource(), g = actx.createGain(), now = actx.currentTime;
-        src.buffer = CLIPS[name]; src.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + 2.5);
+        src.buffer = CLIPS[name]; src.loop = true; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + (name === "music" ? 8 : 2.5));
         src.connect(g).connect(actx.destination); src.start(); loops[name] = { src, g };
       } else if (!want && loops[name]) {
         const { src, g } = loops[name], now = actx.currentTime; delete loops[name];
@@ -121,7 +121,7 @@ function duck(secs, to = 0.3) { // lower the music and chatter under a big sound
 document.addEventListener("pointerdown", (e) => {
   const b = e.target.closest?.("button, .swatch, [data-act]"); if (!b || b.disabled) return;
   if (b.closest("[data-cupgrab], [data-peek]") || ["bid", "sound"].includes(b.dataset.act)) return;
-  SFX.ui();
+  SFX.ui(b);
 });
 function playClip(name, vol = 1, { rate = 1, delay = 0 } = {}) { // returns false if the clip isn't loaded yet
   const buf = CLIPS[name]; if (!buf) return false; if (S.muted) return true;
@@ -132,7 +132,7 @@ function playClip(name, vol = 1, { rate = 1, delay = 0 } = {}) { // returns fals
   } catch {}
   return true;
 }
-const voiceFor = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return h & 1 ? "dudo_m" : "dudo_f"; };
+const voiceFor = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return "voice" + (1 + (Math.abs(h) % 3)); };
 document.addEventListener("pointerdown", wantClips, { once: true });
 document.addEventListener("keydown", wantClips, { once: true });
 
@@ -184,7 +184,18 @@ const SFX = {
   rattleHit: () => noise(0.13),
   slam: () => playClip("slam", 0.9) || (beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]), noise(0.07)),
   clink: () => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.45, { rate: 1.1 + Math.random() * 0.2 }) || beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
-  ui: () => playClip("chip", 0.3, { rate: 1.5 + Math.random() * 0.2 }) || beep([[1400, 0.025, "triangle"]]),
+  ui: (b) => { // each kind of button has its own sound
+    const act = b.dataset?.act || "", r = 0.96 + Math.random() * 0.08;
+    const [name, vol, rate] =
+      act === "ani-prev" || act === "ani-next" ? ["flick", 0.5, r] :
+      act === "bots+" || act === "q+" ? ["tick", 0.45, 1.2 * r] :
+      act === "bots-" || act === "q-" ? ["tick", 0.45, 0.85 * r] :
+      b.classList.contains("swatch") ? ["pop", 0.4, r] :
+      b.dataset?.face ? ["tick", 0.35, 1.05 * r] :
+      b.classList.contains("ib") || b.classList.contains("iconbtn") || ["leave", "rules", "help", "close", "emote", "music"].includes(act) ? ["tick", 0.35, 0.7 * r] :
+      ["press", 0.55, r];
+    return playClip(name, vol, { rate }) || beep([[1400, 0.025, "triangle"]]);
+  },
   start: () => (duck(1.8), playClip("start", 0.7)),
   ready: () => playClip("ready", 0.8) || beep([[988, 0.08], [1319, 0.14]]),
   made: () => playClip("made", 0.55) || beep([[1319, 0.12, "triangle"]]),
