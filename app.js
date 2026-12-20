@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=35";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=35";
+import * as E from "./engine.js?v=37";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=37";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -87,7 +87,18 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
   } catch {}
 }
 let clipsAsked = false;
-function wantClips() { if (clipsAsked) return; clipsAsked = true; loadClip("shake", "./sounds/shake.mp3?v=35"); }
+const CLIP_FILES = ["shake", "slam", "slap", "sting", "dudo_m", "dudo_f", "lift", "die1", "die2", "die3", "turn", "win", "gamewin"];
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=37`)); }
+function playClip(name, vol = 1, { rate = 1, delay = 0 } = {}) { // returns false if the clip isn't loaded yet
+  const buf = CLIPS[name]; if (!buf) return false; if (S.muted) return true;
+  try {
+    if (actx.state === "suspended") actx.resume();
+    const src = actx.createBufferSource(), g = actx.createGain(); src.buffer = buf; src.playbackRate.value = rate; g.gain.value = vol;
+    src.connect(g).connect(actx.destination); src.start(actx.currentTime + delay);
+  } catch {}
+  return true;
+}
+const voiceFor = (id) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) | 0; return h & 1 ? "dudo_m" : "dudo_f"; };
 document.addEventListener("pointerdown", wantClips, { once: true });
 document.addEventListener("keydown", wantClips, { once: true });
 
@@ -127,14 +138,18 @@ function beep(notes) {
   } catch {}
 }
 const SFX = {
-  turn: () => beep([[660, 0.12], [880, 0.18]]), bid: () => beep([[520, 0.06, "triangle"]]),
-  dudo: () => beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]), lift: () => beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
-  good: () => beep([[523, 0.1], [659, 0.1], [784, 0.2]]), bad: () => beep([[392, 0.15], [311, 0.3]]),
-  count: (i) => beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
+  turn: () => playClip("turn", 0.7) || beep([[660, 0.12], [880, 0.18]]),
+  bid: () => beep([[520, 0.06, "triangle"]]),
+  dudo: (caller) => { if (!playClip("slap", 0.9)) return beep([[110, 0.18, "square"], [70, 0.35, "sawtooth"]]); playClip(voiceFor(caller), 1, { delay: 0.05 }); playClip("sting", 0.45, { delay: 0.75 }); },
+  lift: (vol = 0.8) => playClip("lift", vol, { rate: 0.92 + Math.random() * 0.16 }) || beep([[300 + Math.random() * 120, 0.06, "triangle"]]),
+  good: () => playClip("win", 0.6) || beep([[523, 0.1], [659, 0.1], [784, 0.2]]),
+  bad: () => beep([[392, 0.15], [311, 0.3]]),
+  gameWin: () => playClip("gamewin", 0.7) || beep([[523, 0.12], [659, 0.12], [784, 0.12], [1046, 0.3]]),
+  count: (i) => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.8, { rate: Math.pow(2, Math.min(i, 12) / 24) }) || beep([[440 * Math.pow(2, Math.min(i, 24) / 12), 0.07, "triangle"]]),
   rattle: () => noise(0.5),
   rattleHit: () => noise(0.13),
-  slam: () => { beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]); noise(0.07); },
-  clink: () => beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
+  slam: () => playClip("slam", 0.9) || (beep([[80, 0.09, "sine"], [52, 0.22, "sine"]]), noise(0.07)),
+  clink: () => playClip(["die1", "die2", "die3"][Math.floor(Math.random() * 3)], 0.45, { rate: 1.1 + Math.random() * 0.2 }) || beep([[1800 + Math.random() * 600, 0.04, "triangle"]]),
   ready: () => beep([[988, 0.08], [1319, 0.14]]),
 };
 
@@ -173,7 +188,7 @@ function startReveal(key, res) {
   if (S.mode === "online" && S.v?.hostId === S.v?.meId) S.ui.liftAllT = setTimeout(() => { const st = revealState(); if (S.ui.revealKey === key && st?.stage === "open") rpc("reveal_all", {}); }, 20000);
   const stg = document.getElementById("stage"); if (stg) { stg.classList.remove("slam"); void stg.offsetWidth; stg.classList.add("slam"); }
   S.ui.revealKey = key; S.ui.reveal = { res, start: Date.now(), verdictAt: null, sig: "" };
-  SFX.dudo();
+  SFX.dudo(res.caller);
   if (S.mode === "demo") demoScheduleLifts(res);
   clearInterval(S.ui.revealTimer);
   S.ui.revealTimer = setInterval(() => {
@@ -181,14 +196,14 @@ function startReveal(key, res) {
     const sig = `${st.stage}-${st.lifted.length}`;
     if (sig !== S.ui.reveal.sig) {
       const prevLifted = +(S.ui.reveal.sig.split("-")[1] || 0);
-      if (st.lifted.length > prevLifted) { const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) setTimeout(() => SFX.count(i), T_FLY - 150 + (i - (S.ui.reveal.ticked || 0)) * T_GAP); S.ui.reveal.ticked = c; }
+      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) setTimeout(() => SFX.count(i), T_FLY - 150 + (i - (S.ui.reveal.ticked || 0)) * T_GAP); S.ui.reveal.ticked = c; }
       if (st.stage === "verdict" && !S.ui.reveal.sounded) {
         S.ui.reveal.sounded = true; res.loser === S.v?.meId ? SFX.bad() : SFX.good();
         if (S.mode === "demo") demoEmotes(res);
       }
       S.ui.reveal.sig = sig; render();
     }
-    if (st.stage === "done") { clearInterval(S.ui.revealTimer); render(); if (S.mode === "demo") demoTick(); else onlineAutoNext(); }
+    if (st.stage === "done") { clearInterval(S.ui.revealTimer); if (S.v?.status === "finished" && S.ui.fanfareFor !== key) { S.ui.fanfareFor = key; SFX.gameWin(); } render(); if (S.mode === "demo") demoTick(); else onlineAutoNext(); }
   }, 80);
 }
 function countNow() {
@@ -561,6 +576,7 @@ function sendEmote(e) {
 function setPeek(on) {
   if (S.ui.peeking === on) return;
   S.ui.peeking = on; document.getElementById("mycup")?.classList.toggle("peeking", on);
+  if (on) SFX.lift(0.4);
   if (S.mode === "online" && S.online.channel) S.online.channel.send({ type: "broadcast", event: "peek", payload: { id: S.v.meId, on } });
 }
 const NEED = 6; // wiggles needed for a proper shake
