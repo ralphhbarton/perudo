@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=65";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=65";
+import * as E from "./engine.js?v=66";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=66";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -128,7 +128,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=65`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=66`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {
@@ -294,7 +294,7 @@ function startReveal(key, res) {
     const sig = `${st.stage}-${st.lifted.length}`;
     if (sig !== S.ui.reveal.sig) {
       const prevLifted = +(S.ui.reveal.sig.split("-")[1] || 0);
-      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) { const at = FLY_DUR * 0.72 + (i - (S.ui.reveal.ticked || 0)) * T_GAP; setTimeout(() => SFX.count(i), at); if (i + 1 === res.qty) setTimeout(SFX.made, at + 90); } S.ui.reveal.ticked = c; }
+      if (st.lifted.length > prevLifted) { SFX.lift(); const c = countNow(); for (let i = S.ui.reveal.ticked || 0; i < c; i++) { const at = FAN_HOLD + FLY_DUR * 0.72 + (i - (S.ui.reveal.ticked || 0)) * T_GAP; setTimeout(() => SFX.count(i), at); if (i + 1 === res.qty) setTimeout(SFX.made, at + 90); } S.ui.reveal.ticked = c; }
       if (st.stage === "verdict" && !S.ui.reveal.sounded) {
         S.ui.reveal.sounded = true; res.loser === S.v?.meId ? SFX.bad() : SFX.good();
         if (pById(res.loser)?.diceCount === 0) setTimeout(SFX.out, 900);
@@ -306,7 +306,7 @@ function startReveal(key, res) {
   }, 80);
 }
 // cups lift one at a time, in the order people pressed: if two go at once, the second waits its turn
-const LIFT_SHOW = 900, LIFT_PAUSE = 700;
+const LIFT_SHOW = 900, LIFT_PAUSE = 700, FAN_HOLD = 1100; // FAN_HOLD: how long the fanned-out dice sit before the counted ones are picked out
 function shownLifts(R) {
   R.shown ||= []; R.liftedAt ||= {}; R.nextAt ||= 0;
   const ids = R.res.players.map((p) => p.id), raw = (S.v.revealed || []).filter((id) => ids.includes(id));
@@ -315,7 +315,7 @@ function shownLifts(R) {
     R.shown.push(next); R.liftedAt[next] = Date.now();
     const n = R.res.players.find((p) => p.id === next).dice.filter((d) => matches(d, R.res)).length;
     const f = Math.max(0.55, Math.min(1, 6 / ids.length)); // big tables keep moving
-    R.nextAt = Date.now() + (LIFT_SHOW + LIFT_PAUSE) * f + (n ? FLY_DUR + (n - 1) * T_GAP : 0);
+    R.nextAt = Date.now() + FAN_HOLD + (n ? (n - 1) * T_GAP + FLY_DUR : 0) + LIFT_PAUSE * f;
   }
   return R.shown;
 }
@@ -335,7 +335,7 @@ function revealState() {
   if (!R.verdictAt) { // let the last cup's dice finish flying in before the result
     const lastId = lifted[lifted.length - 1], lp = R.res.players.find((p) => p.id === lastId);
     const n = lp ? lp.dice.filter((d) => matches(d, R.res)).length : 0;
-    R.verdictAt = Date.now() + T_FLY + n * T_GAP + 300;
+    R.verdictAt = Math.max(Date.now() + 300, (R.liftedAt?.[lastId] || Date.now()) + FAN_HOLD + (n ? (n - 1) * T_GAP + FLY_DUR : 0) + 400);
   }
   if (Date.now() < R.verdictAt) return { stage: "settle", lifted, t };
   return { stage: Date.now() - R.verdictAt < T_VERDICT ? "verdict" : "done", lifted, t };
@@ -513,9 +513,12 @@ function cupHTML(s, st) {
   if (st && res) {
     const rp = res.players.find((x) => x.id === p.id); if (!rp) return "";
     if (st.lifted.includes(p.id)) {
-      const rest = rp.dice.filter((d) => !matches(d, res));
-      const pAge = Date.now() - (S.ui.reveal?.liftedAt?.[p.id] || 0); // pop out one after another as the cup comes up, and don't replay on a redraw
-      return rest.length ? `<div class="pile" style="${pos}">${rest.map((d, j) => `<span class="pd" style="animation-delay:${250 + j * 120 - pAge}ms">${die(d, 30, p.colour)}</span>`).join("")}</div>` : "";
+      const L0 = S.ui.reveal?.liftedAt?.[p.id] || Date.now(), now = Date.now(), n = rp.dice.length; let k = 0;
+      const fan = rp.dice.map((d, j) => {
+        const m = matches(d, res), pk = m ? L0 + FAN_HOLD + (k++) * T_GAP - now : 0, r = ((j - (n - 1) / 2) * 7).toFixed(0);
+        return `<span class="fd ${m ? "pick" : ""}" style="--fa:${250 + j * 45 - (now - L0)}ms;--pk:${pk}ms;--r:${r}deg">${die(d, 30, p.colour)}</span>`;
+      }).join("");
+      return `<div class="pile fan" style="${pos}">${fan}</div>`;
     }
     return `<div class="cupspot ${st.stage === "open" ? "wobble" : ""}" style="${pos}">${cup(p.colour)}</div>`;
   }
@@ -553,15 +556,20 @@ function centreHTML(st) {
     const seatsNow = seatLayout();
     st.lifted.forEach((id, i) => { if (!R.liftedAt[id]) R.liftedAt[id] = Date.now() + i * 0.001; });
     const byLift = [...st.lifted].sort((a, b) => R.liftedAt[a] - R.liftedAt[b]);
+    const now = Date.now();
     for (const id of byLift) {
       const p = res.players.find((x) => x.id === id), sp = seatsNow.find((x) => x.p.id === id);
-      const from = sp ? (sp.me ? [L.me[0], L.mez + 34] : [sp.cx, sp.cy]) : [L.cx, L.cy];
-      const fresh = Date.now() - R.liftedAt[id] < 250; let k = 0;
-      for (const d of p.dice) if (matches(d, res)) slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from, fresh, k: k++ });
+      const n = p.dice.length, base = sp ? (sp.me ? [L.me[0], L.mez + 34] : [sp.cx, sp.cy]) : [L.cx, L.cy], step = sp?.me ? 80 : 36;
+      let k = 0;
+      p.dice.forEach((d, j) => {
+        if (!matches(d, res)) return;
+        const startAt = R.liftedAt[id] + FAN_HOLD + k * T_GAP;
+        slots.push({ d, c: pById(id)?.colour || "#fbf5e8", from: [base[0] + (j - (n - 1) / 2) * step, base[1]], fresh: now < startAt + FLY_DUR, dl: startAt - now, k: k++ });
+      });
     }
     const verdict = st.stage === "verdict" || st.stage === "done", short = verdict && res.actual < res.qty, made = slots.length >= res.qty;
     const n = Math.max(res.qty, slots.length), sz = n > 14 ? 30 : 40, q = res.qty;
-    const dieAt = (sl, cls = "") => `<span class="slotwrap ${cls} ${sl.fresh ? "fly" : ""}" data-fx="${sl.from[0]}" data-fy="${sl.from[1]}" style="--dl:${sl.k * T_GAP}ms">${die(sl.d, sz, sl.c, "slotdie")}</span>`;
+    const dieAt = (sl, cls = "") => `<span class="slotwrap ${cls} ${sl.fresh ? "fly" : ""}" data-fx="${sl.from[0]}" data-fy="${sl.from[1]}" style="--dl:${sl.dl ?? sl.k * T_GAP}ms">${die(sl.d, sz, sl.c, "slotdie")}</span>`;
     // the bid's dice fill its box; anything beyond the bid lands outside it, marked +N
     const row = Array.from({ length: q }, (_, i) => slots[i] ? dieAt(slots[i]) : `<span class="slot ${short && i >= slots.length ? "miss" : ""} ${!verdict && i === q - 1 ? "goal" : ""}" style="width:${sz}px;height:${sz}px"></span>`).join("");
     const extra = slots.slice(q);
@@ -599,8 +607,11 @@ function meHTML(s, st) {
   if (v.status === "lobby") row = "";
   else if (st && res && res.players.some((x) => x.id === m.id)) {
     const rp = res.players.find((x) => x.id === m.id), lifted = st.lifted.includes(m.id);
-    const dice = lifted ? rp.dice.map((d) => (matches(d, res) ? 0 : d)) : rp.dice;
-    row = `<div class="mydice">${dice.map((d) => d ? die(d, 68, m.colour, "", d === 1 && !lifted) : `<span class="gap"></span>`).join("")}</div>`;
+    const L0 = S.ui.reveal?.liftedAt?.[m.id] || Date.now(), now = Date.now(); let k = 0;
+    row = `<div class="mydice">${rp.dice.map((d) => {
+      const pick = lifted && matches(d, res), pk = pick ? L0 + FAN_HOLD + (k++) * T_GAP - now : 0;
+      return `<span class="fd own ${pick ? "pick" : ""}" style="--pk:${pk}ms">${die(d, 68, m.colour, "", d === 1 && !lifted)}</span>`;
+    }).join("")}</div>`;
     if (!lifted && st.stage === "open" && !(v.revealed || []).includes(m.id)) under = btn("Reveal your dice", "lift", "green");
     else if (st.stage === "open" && S.mode === "online" && v.hostId === v.meId && st.t > 8000) under = btn("Reveal all dice", "liftall", "green");
     if (st.stage === "done" && v.status === "reveal") under = btn("Next round", "next", "orange");

@@ -663,3 +663,14 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .place { animation: placeIn .55s cubic-bezier(.34,1.56,.64,1) both; }
 .stage .place.empty { animation: none; }
 @keyframes placeIn { from { transform: translateY(24px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+/* reveal, phase 1: a lifted cup's dice fan out together in front of its owner */
+.stage .pile.fan { display: flex; gap: 6px; background: none; padding: 0; }
+.stage .fd { display: inline-flex; animation: fanIn .38s cubic-bezier(.34,1.56,.64,1) both; animation-delay: var(--fa, 0ms); }
+@keyframes fanIn { from { transform: translateY(12px) scale(.3); opacity: 0; } to { transform: rotate(var(--r, 0deg)); opacity: 1; } }
+/* phase 2: the ones that count are picked out of the fan, one at a time, and fly to the middle */
+.stage .fd.pick { animation: fanIn .38s cubic-bezier(.34,1.56,.64,1) both, pickOut .18s ease-in forwards; animation-delay: var(--fa, 0ms), var(--pk, 0ms); }
+.stage .fd.own { animation: none; }
+.stage .fd.own.pick { animation: pickOut .18s ease-in forwards; animation-delay: var(--pk, 0ms); }
+@keyframes pickOut { from { opacity: 1; } to { opacity: 0; transform: translateY(-12px) scale(1.15); } }
+/* no shadow filters on moving dice: they draw a square patch while animating */
+.stage .slotdie, .stage .pile .die, .stage .fd .die, .stage .mydice .die { filter: none !important; }
