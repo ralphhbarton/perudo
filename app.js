@@ -1,6 +1,6 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=71";
-import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=71";
+import * as E from "./engine.js?v=72";
+import { ANIMALS, ANIMAL_IDS, animalSVG, COLOURS, contrastInk } from "./characters.js?v=72";
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -41,7 +41,7 @@ const S = {
 
 const app = document.getElementById("app"), top = document.getElementById("top");
 // stay up to date: if a newer version has been published, reload on the menu, or say so in a game
-const VERSION = 71;
+const VERSION = 72;
 async function checkVersion() {
   try {
     const r = await fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" }); if (!r.ok) return;
@@ -138,7 +138,7 @@ function playSlice(buf, dur, vol = 1) { // a random stretch of a clip, softly fa
 }
 let clipsAsked = false;
 const CLIP_FILES = ["shake", "slam", "slap", "sting", "voice1", "voice2", "voice3", "lift", "die1", "die2", "die3", "turn", "win", "gamewin", "ready", "made", "out", "chip", "join", "ambience", "music", "lose", "start", "tick", "flick", "press", "pop", "shake1"];
-function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=71`)); }
+function wantClips() { if (clipsAsked) return; clipsAsked = true; CLIP_FILES.forEach((n) => loadClip(n, `./sounds/${n}.mp3?v=72`)); }
 const LOOPS = { ambience: 0.06, music: 0.07 }, loops = {};
 function syncAmbience() { // tavern chatter and music, looping quietly while at a table; off on the menu or when muted
   for (const [name, vol] of Object.entries(LOOPS)) {

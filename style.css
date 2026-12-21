@@ -679,3 +679,9 @@ body:has(.stagewrap) { overflow: hidden; }
 .stage .fanwrap .fd { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; }
 .stage.crowd .fanwrap .fd .die { width: 24px; height: 24px; }
 .stage .fanwrap .fd.mine { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+/* a slot whose die hasn't flown in yet still shows its dashed outline; only the die itself is hidden until it launches */
+.stage .slotwrap { position: relative; }
+.stage .slotwrap.fly::before { content: ""; position: absolute; inset: 4px; border: 2px dashed rgba(255,255,255,.28); border-radius: 7px; box-sizing: border-box; }
+.stage .slotwrap.fly { opacity: 1 !important; animation: none !important; }
+.stage .slotwrap.fly .slotdie { opacity: 0; }
+.stage .slotwrap.fly.launch .slotdie { opacity: 1; position: relative; z-index: 20; animation: flyin 1s cubic-bezier(.25,1.1,.4,1) both !important; animation-delay: var(--dl) !important; }
