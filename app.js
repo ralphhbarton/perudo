@@ -1,9 +1,9 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import * as E from "./engine.js?v=80";
-import { ANIMAL_IDS, ANIMALS, COLOURS, contrastInk } from "./characters.js?v=80";
-import { die, cup, cupMine, cupUp, SVG_DEFS, faceHTML, accent, tone, ICON } from "./art.js?v=80";
-import { A, SFX, syncAmbience } from "./sound.js?v=80";
-const VERSION = 80;
+import * as E from "./engine.js?v=81";
+import { ANIMAL_IDS, ANIMALS, COLOURS, contrastInk } from "./characters.js?v=81";
+import { die, cup, cupMine, cupUp, SVG_DEFS, faceHTML, accent, tone, ICON } from "./art.js?v=81";
+import { A, SFX, syncAmbience } from "./sound.js?v=81";
+const VERSION = 81;
 
 const sb = createClient("https://rmcenucagotojuqxwubz.supabase.co", "sb_publishable_Zx0i6vF6YkRfl-HB6JTrnw_Pn3tYo9I");
 const store = {
@@ -227,7 +227,7 @@ function kick(cls) { const s = $("#stage"); if (s) { s.classList.remove(cls); vo
 
 // ---------------------------------------------------------------- layout: a fixed-size stage, scaled to fit the window
 const LAYOUTS = {
-  land:  { id: "land",  W: 1440, H: 900,  table: [70, 92, 1300, 540], cx: 720, cy: 362, sr: [575, 246], cr: [418, 126], me: [720, 596],  mez: 700,  centre: 322, dudo: [226, 684],  dock: [968, 684], menu: 262 },
+  land:  { id: "land",  W: 1440, H: 900,  table: [70, 92, 1300, 540], cx: 720, cy: 362, sr: [575, 246], cr: [418, 117], me: [720, 596],  mez: 700,  centre: 322, dudo: [226, 684],  dock: [968, 684], menu: 262 },
   port:  { id: "port",  W: 1000, H: 1500, table: [70, 110, 860, 960], cx: 500, cy: 590, sr: [395, 450], cr: [272, 305], me: [500, 1040], mez: 1146, centre: 560, dudo: [60, 1262],  dock: [330, 1250], menu: 440 },
   phone: { id: "phone", W: 640,  H: 1290, table: [34, 160, 572, 720], cx: 320, cy: 520, sr: [252, 330], cr: [150, 205], me: [320, 846],  mez: 952,  centre: 500, dudo: [22, 1064],  dock: [212, 1044], menu: 400 },
 };
@@ -372,7 +372,7 @@ function cupHTML(s, st) {
   return `<div class="cupspot ${pk ? "peek" : ""} ${up ? "upright" : ""} ${p.diceCount === 1 ? "last" : ""}" data-k="cup-${p.id}" style="${pos};${tip};${tone(p.colour)}">${cup(p.colour)}${pk ? `<span class="peektag" data-k="pt">${ICON.eye} peeking</span>` : ""}${seen}</div>`;
 }
 
-const cpos = () => `left:${L.cx}px;top:${L.centre + (S.v.status === "bidding" || S.v.status === "reveal" ? (crowded() && L.id === "land" ? 46 : 12) : 0)}px`;
+const cpos = () => `left:${L.cx}px;top:${L.centre + (S.v.status === "bidding" || S.v.status === "reveal" ? (crowded() && L.id === "land" ? 46 : L.id === "land" ? 22 : 12) : 0)}px`;
 function centreHTML(st) {
   const v = S.v;
   if (v.status === "lobby") return `<div class="centre" data-k="lobby" style="${cpos()}"><div class="code">${S.code}</div></div>`;
