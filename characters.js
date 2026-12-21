@@ -11,7 +11,7 @@ const INK = "#231a15";
 function eyes(l, r, rad = 3.2, mood = "", col = INK) {
   if (mood === "happy") return [l, r].map(([x, y]) => `<path d="M${x - rad - 1} ${y + 1} q${rad + 1} ${-rad - 2} ${2 * rad + 2} 0" stroke="${col}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`).join("");
   const brows = mood === "sad" ? [l, r].map(([x, y], i) => `<path d="M${x - 5} ${y - rad - 3 + (i ? -2 : 2)} L${x + 5} ${y - rad - 3 + (i ? 2 : -2)}" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`).join("") : "";
-  return brows + [l, r].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${rad}" fill="${col}"/><circle cx="${x + rad * 0.35}" cy="${y - rad * 0.35}" r="${rad * 0.3}" fill="#fff" opacity=".85"/>`).join("");
+  return brows + `<g class="eyes">` + [l, r].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${rad}" fill="${col}"/><circle cx="${x + rad * 0.35}" cy="${y - rad * 0.35}" r="${rad * 0.3}" fill="#fff" opacity=".85"/>`).join("") + `</g>`;
 }
 function mouth(x, y, mood = "", w = 6, col = INK) {
   if (mood === "happy") return `<path d="M${x - w} ${y - 1} q${w} ${w + 3} ${2 * w} 0 z" fill="${col}"/>`;
@@ -90,6 +90,37 @@ export const ANIMALS = {
     <circle cx="50" cy="50" r="25" fill="#f6f5f0"/>
     <ellipse cx="40" cy="50" rx="7.5" ry="9.5" transform="rotate(25 40 50)" fill="#2a2a2e"/><ellipse cx="60" cy="50" rx="7.5" ry="9.5" transform="rotate(-25 60 50)" fill="#2a2a2e"/>
     ${eyes([41, 49], [59, 49], 3, m, "#f6f5f0")}<ellipse cx="50" cy="60" rx="4" ry="3" fill="${INK}"/>${mouth(50, 65, m, 4)}` },
+  tiger: { name: "Tiger", draw: (m) => `
+    ${shoulders("#d9822b", `<path d="M24 80 L32 90 M76 80 L68 90" stroke="#2a1a10" stroke-width="4" stroke-linecap="round"/><path d="M36 74 Q50 88 64 74" stroke="#1f7a6d" stroke-width="6" fill="none"/>`)}
+    <circle cx="28" cy="32" r="9.5" fill="#f09a37"/><circle cx="72" cy="32" r="9.5" fill="#f09a37"/><circle cx="28" cy="32" r="4.6" fill="#fbeadb"/><circle cx="72" cy="32" r="4.6" fill="#fbeadb"/>
+    <circle cx="50" cy="50" r="26" fill="#f5a742"/>
+    <path d="M50 24 V34 M41 26 L43 34 M59 26 L57 34 M25 45 L34 48 M25 54 L33 55 M75 45 L66 48 M75 54 L67 55" stroke="#2a1a10" stroke-width="3.4" stroke-linecap="round"/>
+    <ellipse cx="44" cy="62" rx="8.5" ry="7.5" fill="#fff3e2"/><ellipse cx="56" cy="62" rx="8.5" ry="7.5" fill="#fff3e2"/>
+    <path d="M45.500 56 H54.500 L50 61 Z" fill="#e0607a"/>${eyes([40, 47], [60, 47], 3.5, m)}${mouth(50, 65, m, 4)}` },
+
+  rabbit: { name: "Rabbit", draw: (m) => `
+    ${shoulders("#4a6fa5", `<path d="M50 74 V100" stroke="#35527c" stroke-width="2"/><circle cx="50" cy="83" r="2.200" fill="#ffd23f"/><circle cx="50" cy="92" r="2.200" fill="#ffd23f"/>`)}
+    <ellipse cx="38" cy="22" rx="7" ry="18" transform="rotate(-8 38 22)" fill="#e6d8c8"/><ellipse cx="38" cy="23" rx="3.200" ry="12.500" transform="rotate(-8 38 23)" fill="#f4a3b5"/>
+    <path d="M56 36 Q54 8 65 9 Q74 10 80 24 Q70 20 69 36 Z" fill="#e6d8c8"/><path d="M80 24 Q83 33 76 33 Q70 28 69 21 Z" fill="#cdbca8"/>
+    <ellipse cx="50" cy="52" rx="23" ry="22" fill="#f3e8da"/>
+    <circle cx="33" cy="59" r="4" fill="#f4a3b5" opacity=".6"/><circle cx="67" cy="59" r="4" fill="#f4a3b5" opacity=".6"/>
+    ${eyes([41, 48], [59, 48], 3.4, m)}<path d="M47 56 H53 L50 59.500 Z" fill="#e0607a"/>${mouth(50, 62, m, 4)}${m === "" ? `<path d="M47.500 65 H52.500 V69 H47.500 Z" fill="#fff"/>` : ""}` },
+
+  penguin: { name: "Penguin", draw: (m) => `
+    ${shoulders("#28324a", `<path d="M36 100 Q36 78 50 76 Q64 78 64 100 Z" fill="#f6f5f0"/>`)}
+    <ellipse cx="50" cy="48" rx="25" ry="27" fill="#28324a"/>
+    <path d="M50 38 Q42 28 33 38 Q28 52 38 63 Q50 71 62 63 Q72 52 67 38 Q58 28 50 38 Z" fill="#f6f5f0"/>
+    <path d="M28 70 Q50 82 72 70 L72 78 Q50 90 28 78 Z" fill="#e4572e"/><path d="M62 78 L74 80 L71 97 L61 95 Z" fill="#c8432a"/>
+    ${eyes([41, 47], [59, 47], 3.4, m)}
+    ${m === "happy" ? `<path d="M42 55 H58 L50 67 Z" fill="#c97a10"/><path d="M42 55 H58 L50 60 Z" fill="#f3a712"/>` : m === "sad" ? `<path d="M43 59 Q50 53 57 59 L50 63 Z" fill="#f3a712"/>` : `<path d="M42.500 55 H57.500 L50 63 Z" fill="#f3a712"/>`}` },
+
+  pig: { name: "Pig", draw: (m) => `
+    ${shoulders("#5b8e5a", `<path d="M36 73 L34 100 M64 73 L66 100" stroke="#416b41" stroke-width="5"/>`)}
+    <path d="M25 40 L24 21 L42 30 Z M75 40 L76 21 L58 30 Z" fill="#e88aa0"/>
+    <circle cx="50" cy="51" r="25" fill="#f7a9ba"/>
+    <path d="M27 33 Q50 24 73 33 L70 27 Q64 25 63 14 Q50 9 37 14 Q36 25 30 27 Z" fill="#e9c46a"/><path d="M36 25 Q50 20 64 25" stroke="#a8542e" stroke-width="3" fill="none"/>
+    <ellipse cx="50" cy="58" rx="10.500" ry="7.500" fill="#e88aa0"/><ellipse cx="46" cy="58" rx="1.900" ry="2.800" fill="#8d3f55"/><ellipse cx="54" cy="58" rx="1.900" ry="2.800" fill="#8d3f55"/>
+    ${eyes([39, 46], [61, 46], 3.4, m)}${mouth(50, 69, m, 5)}` },
 };
 export const ANIMAL_IDS = Object.keys(ANIMALS);
 
